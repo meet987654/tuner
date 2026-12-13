@@ -12,8 +12,9 @@ which is gitignored.
 | Dataset | Kathbath, part of IndicSUPERB ([paper](https://arxiv.org/abs/2208.11761)) |
 | Where | https://huggingface.co/datasets/ai4bharat/Kathbath (gated: log in and accept the conditions) |
 | Revision | `5b9e92849222026d9141acba4e8434fe816396bf` |
-| Part used | `hindi/valid-00000-of-00002.parquet`, row groups 0, 8, 15, 1 (about 64 MB downloaded) |
+| Part used | Row groups 0, 5, 10, 15 of both `hindi/valid-0000{0,1}-of-00002.parquet` (about 140 MB downloaded), clips taken round-robin across the 8 groups |
 | Fetched | 2026-12-13 |
+| References | **Kathbath reference transcripts, not hand-corrected.** They come with the dataset; nobody on this project has checked them. |
 
 ## Licence
 
@@ -46,25 +47,29 @@ tuner gold init data/demo --sample 300 --stratify lang,quality
 
 ## What's in it
 
-From `data/demo/gold/gold.jsonl` after the commands above:
+From `data/demo/gold/gold.jsonl` after the commands above. The file uses the gold-set
+format, but every line is `draft`: the text is the Kathbath reference transcript, not a
+hand-corrected one.
 
 | | |
 | --- | --- |
-| Utterances | 300 (24.3 min) |
-| Duration | 2.3-10.7 s each, median 4.6 s |
+| Utterances | 300 (27.5 min) |
+| Duration | 2.3-12.8 s each, median 5.2 s |
 | Audio | 16 kHz mono wav (as distributed), no `--telephony` |
 | `language_mix` | `hi`: 300 |
-| `audio_quality` | `good`: 271, `fair`: 29, `poor`: 0 (guessed from SNR, median 38 dB) |
+| `audio_quality` | `good`: 257, `fair`: 43, `poor`: 0 (guessed from SNR, median 36 dB) |
 | `labels` | none (no clip under 2 s, no telephony) |
-| Speakers | 10, all marked female in the file names, 63 clips at most from one speaker |
+| Speakers | 20 (from file names): 189 clips female, 111 male; 2-35 clips per speaker |
 | Transcripts | all Devanagari; no digits or Roman letters |
 
 ## Limits of this demo
 
 - **Not call audio.** It's clean, read speech at 16 kHz. Real calls are 8 kHz,
   spontaneous, noisy and code-mixed. Use `--telephony` to approximate the phone band.
-- **Narrow speaker mix.** The shard is grouped by speaker, so 300 clips reach only 10
-  speakers, all female. Scores won't generalise to other voices.
+- **Small speaker mix.** The files are grouped by speaker, so 8 row groups reach 20
+  speakers. Scores won't generalise far beyond these voices.
 - **Few entities.** Kathbath transcripts spell numbers out as words and contain no
   Hinglish, so entity accuracy and code-mixing are barely tested.
+- **References not hand-corrected.** Kathbath's transcripts are used as-is; errors in
+  them count against every system equally.
 - **Tags are machine guesses.** All 300 lines are `draft`; nobody has corrected them yet.
