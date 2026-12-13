@@ -23,7 +23,6 @@ def test_gold_help_lists_subcommands() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["gold", "init", "data/", "--sample", "300"],
         ["gold", "serve", "data/gold"],
         ["bench", "--config", "configs/bench.yaml"],
         ["report", "runs/latest", "--format", "html"],

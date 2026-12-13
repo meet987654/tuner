@@ -76,10 +76,37 @@ def ingest(
     )
 
 
-@gold_app.command("init", context_settings=STUB_SETTINGS)
-def gold_init(ctx: typer.Context) -> None:
-    """Sample utterances into a new gold set."""
-    typer.echo(NOT_IMPLEMENTED)
+@gold_app.command("init")
+def gold_init(
+    data_dir: Annotated[
+        Path,
+        typer.Argument(exists=True, file_okay=False, help="Folder with manifest.jsonl."),
+    ],
+    sample: Annotated[int, typer.Option(min=1, help="Number of utterances to pick.")] = 300,
+    stratify: Annotated[
+        str, typer.Option(help='Keep the mix of these tags: "lang", "quality", or both.')
+    ] = "lang,quality",
+    out: Annotated[
+        Path | None, typer.Option("--out", "-o", help="Gold folder (default: DATA_DIR/gold).")
+    ] = None,
+    seed: Annotated[int, typer.Option(help="Random seed; same seed, same sample.")] = 0,
+    force: Annotated[bool, typer.Option(help="Replace an existing gold.jsonl.")] = False,
+) -> None:
+    """Sample utterances from an ingested folder into a new draft gold set."""
+    from tuner.gold.sample import init_gold, parse_stratify, strata_counts
+
+    try:
+        keys = parse_stratify(stratify)
+        path, chosen = init_gold(data_dir, sample, keys, out_dir=out, seed=seed, force=force)
+    except (FileExistsError, FileNotFoundError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+
+    if len(chosen) < sample:
+        typer.echo(f"only {len(chosen)} utterances available; took all of them", err=True)
+    typer.echo(f"wrote {len(chosen)} draft utterances to {path}")
+    for stratum, count in sorted(strata_counts(chosen, keys).items()):
+        typer.echo(f"  {stratum}: {count}")
 
 
 @gold_app.command("serve", context_settings=STUB_SETTINGS)
