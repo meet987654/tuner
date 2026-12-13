@@ -163,3 +163,10 @@ def test_cli_gold_init_bad_stratify(data_dir: Path) -> None:
     result = runner.invoke(app, ["gold", "init", str(data_dir), "--stratify", "speaker"])
     assert result.exit_code == 1
     assert "unknown stratify key" in result.output
+
+
+def test_init_gold_carries_ingest_tags_into_labels(tmp_path: Path) -> None:
+    short = entry(0, "haan", 30.0).model_copy(update={"duration": 1.0, "tags": ["short"]})
+    write_jsonl(tmp_path / "manifest.jsonl", [short, entry(1, "theek hai", 30.0)])
+    _, chosen = init_gold(tmp_path, 2, [])
+    assert {u.id: u.tags.labels for u in chosen} == {"call_0000": ["short"], "call_0001": []}

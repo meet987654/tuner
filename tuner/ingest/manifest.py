@@ -24,3 +24,6 @@ class ManifestEntry(BaseModel):
     text: str | None = Field(
         default=None, description="Transcript, if one was provided and could be aligned."
     )
+    tags: list[str] = Field(
+        default_factory=list, description='Flags set at ingest: "short" (under 2 s).'
+    )

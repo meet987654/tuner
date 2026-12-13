@@ -13,6 +13,7 @@ from tuner.ingest.vad import Region, VadMethod, frame_db, speech_regions, to_utt
 from tuner.jsonl import write_jsonl
 
 MAX_SNR_DB = 60.0
+SHORT_S = 2.0  # utterances under this get the "short" tag
 
 
 @dataclass
@@ -64,15 +65,22 @@ def ingest_folder(
     *,
     redact_text: bool = False,
     vad_method: VadMethod = "auto",
-    min_s: float = 2.0,
+    min_s: float = 0.8,
     max_s: float = 20.0,
+    split_pause_s: float = 0.8,
+    segment: bool = True,
     force: bool = False,
 ) -> IngestSummary:
-    """Segment every wav/mp3 under src into utterances under out, and write the manifest.
+    """Turn every wav/mp3 under src into utterances under out, and write the manifest.
 
-    If a recording has a same-name .txt transcript and fits in one utterance (min_s to
-    max_s), it is kept whole with its transcript. Longer recordings are segmented by VAD
-    and their transcripts are left out, since they can't be aligned to the pieces.
+    With segment=True (default), VAD cuts each recording into utterances of min_s to max_s,
+    starting a new one at pauses of split_pause_s or longer. Transcripts can't be aligned
+    to the pieces, so they are left out.
+
+    With segment=False, each file is one utterance (for datasets that are already clipped)
+    and its same-name .txt transcript is kept. Files outside min_s to max_s are skipped.
+
+    Utterances shorter than 2 s are tagged "short".
     """
     manifest_path = out / MANIFEST_NAME
     if manifest_path.exists() and not force:
@@ -99,14 +107,19 @@ def ingest_folder(
 
         duration = len(audio) / TARGET_SR
         text: str | None = None
-        if transcript is not None and duration <= max_s:
+        if not segment:
             if duration < min_s:
                 summary.skipped.append((rel.as_posix(), f"shorter than {min_s:g} s"))
+                continue
+            if duration > max_s:
+                summary.skipped.append(
+                    (rel.as_posix(), f"longer than {max_s:g} s; ingest without --no-segment")
+                )
                 continue
             spans, method, text = [Region(0.0, duration)], "none", transcript
         else:
             regions, method = speech_regions(audio, TARGET_SR, vad_method)
-            spans = to_utterances(regions, min_s=min_s, max_s=max_s)
+            spans = to_utterances(regions, min_s=min_s, max_s=max_s, join_gap_s=split_pause_s)
             if transcript is not None:
                 summary.unaligned_transcripts.append(rel.as_posix())
             if not spans:
@@ -120,26 +133,27 @@ def ingest_folder(
         for index, span in enumerate(spans, start=1):
             first = int(round(span.start * TARGET_SR))
             last = min(int(round(span.end * TARGET_SR)), len(audio))
-            segment = audio[first:last]
+            clip = audio[first:last]
             uid = f"{fid}_{index:04d}"
             rel_wav = f"audio/{uid}.wav"
-            write_wav(out / rel_wav, segment)
+            write_wav(out / rel_wav, clip)
             entries.append(
                 ManifestEntry(
                     id=uid,
                     path=rel_wav,
-                    duration=round(len(segment) / TARGET_SR, 3),
+                    duration=round(len(clip) / TARGET_SR, 3),
                     source_file=rel.as_posix(),
                     start=round(first / TARGET_SR, 3),
                     end=round(last / TARGET_SR, 3),
                     source_sample_rate=source_sr,
-                    snr_db=round(estimate_snr_db(segment, noise_floor_db), 1),
+                    snr_db=round(estimate_snr_db(clip, noise_floor_db), 1),
                     vad=method,
                     text=text,
+                    tags=["short"] if len(clip) / TARGET_SR < SHORT_S else [],
                 )
             )
             summary.utterances += 1
-            summary.seconds += len(segment) / TARGET_SR
+            summary.seconds += len(clip) / TARGET_SR
 
     write_jsonl(manifest_path, entries)
     return summary

@@ -48,6 +48,9 @@ class Tags(BaseModel):
     language_mix: LanguageMix = LanguageMix.unknown
     audio_quality: AudioQuality = AudioQuality.unknown
     entities: list[Entity] = Field(default_factory=list)
+    labels: list[str] = Field(
+        default_factory=list, description='Flags from ingest, e.g. "short" (under 2 s).'
+    )
 
 
 class GoldUtterance(BaseModel):

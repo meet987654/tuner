@@ -38,27 +38,44 @@ def ingest(
         bool, typer.Option(help="Mask phone numbers, account numbers and emails.")
     ] = False,
     vad: Annotated[VadChoice, typer.Option(help="Speech detector.")] = VadChoice.auto,
-    min_seconds: Annotated[float, typer.Option(min=0.1, help="Shortest utterance.")] = 2.0,
-    max_seconds: Annotated[float, typer.Option(min=1.0, help="Longest utterance.")] = 20.0,
+    min_sec: Annotated[
+        float, typer.Option("--min-sec", min=0.1, help="Shortest utterance, seconds.")
+    ] = 0.8,
+    max_sec: Annotated[
+        float, typer.Option("--max-sec", min=1.0, help="Longest utterance, seconds.")
+    ] = 20.0,
+    split_pause: Annotated[
+        float,
+        typer.Option("--split-pause", min=0.05, help="Start a new utterance at pauses this long."),
+    ] = 0.8,
+    no_segment: Annotated[
+        bool,
+        typer.Option(
+            "--no-segment",
+            help="Keep each file as one utterance with its same-name .txt transcript.",
+        ),
+    ] = False,
     force: Annotated[bool, typer.Option(help="Overwrite an existing manifest.")] = False,
 ) -> None:
     """Resample recordings to 16 kHz mono, split into utterances, write manifest.jsonl.
 
-    A transcript in a same-name .txt file is kept for recordings short enough to be one
-    utterance.
+    For datasets that are already clipped, --no-segment keeps each file whole along with
+    its same-name .txt transcript. Utterances under 2 s are tagged "short".
     """
     from tuner.ingest.pipeline import ingest_folder
 
-    if min_seconds >= max_seconds:
-        raise typer.BadParameter("--min-seconds must be less than --max-seconds")
+    if min_sec >= max_sec:
+        raise typer.BadParameter("--min-sec must be less than --max-sec")
     try:
         summary = ingest_folder(
             folder,
             out,
             redact_text=redact,
             vad_method=vad.value,
-            min_s=min_seconds,
-            max_s=max_seconds,
+            min_s=min_sec,
+            max_s=max_sec,
+            split_pause_s=split_pause,
+            segment=not no_segment,
             force=force,
         )
     except (FileExistsError, ImportError, ValueError) as e:
@@ -68,7 +85,7 @@ def ingest(
     for name, reason in summary.skipped:
         typer.echo(f"skipped {name}: {reason}", err=True)
     for name in summary.unaligned_transcripts:
-        typer.echo(f"transcript not kept for {name}: longer than one utterance", err=True)
+        typer.echo(f"transcript not kept for {name}: use --no-segment to keep it", err=True)
     methods = ", ".join(sorted(summary.vad_used)) or "-"
     typer.echo(
         f"{summary.files} files -> {summary.utterances} utterances "

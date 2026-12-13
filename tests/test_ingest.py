@@ -12,7 +12,8 @@ from tuner.jsonl import read_jsonl
 
 runner = CliRunner()
 
-TWO_BURSTS = [("gap", 1.0), ("tone", 3.0), ("gap", 1.0), ("tone", 4.0), ("gap", 1.0)]
+# Speech regions after VAD padding: 0.9-4.1 s and 5.4-9.6 s, a 1.3 s pause between them.
+TWO_BURSTS = [("gap", 1.0), ("tone", 3.0), ("gap", 1.5), ("tone", 4.0), ("gap", 1.0)]
 
 
 def make_calls(root: Path) -> Path:
@@ -30,15 +31,14 @@ def make_calls(root: Path) -> Path:
     return src
 
 
-def by_id(entries: list[ManifestEntry]) -> dict[str, ManifestEntry]:
-    return {e.id: e for e in entries}
+def manifest(out: Path) -> dict[str, ManifestEntry]:
+    return {e.id: e for e in read_jsonl(out / "manifest.jsonl", ManifestEntry)}
 
 
-def test_ingest_end_to_end(tmp_path: Path) -> None:
+def test_segmented_ingest_end_to_end(tmp_path: Path) -> None:
     src, out = make_calls(tmp_path), tmp_path / "data"
     summary = ingest_folder(src, out, vad_method="energy")
-    entries = read_jsonl(out / "manifest.jsonl", ManifestEntry)
-    found = by_id(entries)
+    found = manifest(out)
 
     assert sorted(found) == [
         "a_0001",
@@ -46,45 +46,90 @@ def test_ingest_end_to_end(tmp_path: Path) -> None:
         "c_0001",
         "long_0001",
         "long_0002",
+        "short_0001",
         "sub__b_0001",
         "sub__b_0002",
     ]
-    assert summary.utterances == len(entries)
-    assert dict(summary.skipped).keys() == {"broken.wav", "short.wav", "silent.wav"}
-    assert summary.unaligned_transcripts == ["long.wav"]
+    assert summary.utterances == len(found)
+    assert dict(summary.skipped).keys() == {"broken.wav", "silent.wav"}
+    assert summary.unaligned_transcripts == ["c.wav", "long.wav", "short.wav"]
 
     a1, a2 = found["a_0001"], found["a_0002"]
     assert (a1.start, a1.end) == pytest.approx((0.9, 4.1), abs=0.05)
-    assert (a2.start, a2.end) == pytest.approx((4.9, 9.1), abs=0.05)
+    assert (a2.start, a2.end) == pytest.approx((5.4, 9.6), abs=0.05)
     assert a1.source_sample_rate == 8000
     assert a1.source_file == "a.wav"
     assert a1.vad == "energy"
-    assert a1.text is None
+    assert a1.tags == []
 
-    b1 = found["sub__b_0001"]
-    assert b1.source_file == "sub/b.mp3"
-    assert 2.0 <= b1.duration <= 20.0
+    assert found["sub__b_0001"].source_file == "sub/b.mp3"
+    assert all(e.text is None for e in found.values())
+    assert found["short_0001"].tags == ["short"]
 
-    c1 = found["c_0001"]
-    assert c1.vad == "none"
-    assert c1.text == "mera number 9876543210 hai"
-    assert (c1.start, c1.end) == (0.0, 4.5)
-
-    assert found["long_0001"].text is None
-
-    for e in entries:
+    for e in found.values():
         info = sf.info(out / e.path)
         assert (info.samplerate, info.channels) == (16000, 1)
         assert info.duration == pytest.approx(e.duration, abs=0.002)
         assert e.end - e.start == pytest.approx(e.duration, abs=0.002)
+        assert 0.8 <= e.duration <= 20.0
         assert 0.0 <= e.snr_db <= 60.0
+        assert ("short" in e.tags) == (e.duration < 2.0)
 
 
-def test_ingest_redacts_transcripts(tmp_path: Path) -> None:
+def test_no_segment_keeps_files_whole_with_transcripts(tmp_path: Path) -> None:
     src, out = make_calls(tmp_path), tmp_path / "data"
-    ingest_folder(src, out, vad_method="energy", redact_text=True)
-    found = by_id(read_jsonl(out / "manifest.jsonl", ManifestEntry))
-    assert found["c_0001"].text == "mera number [PHONE] hai"
+    summary = ingest_folder(src, out, segment=False)
+    found = manifest(out)
+
+    assert sorted(found) == ["a_0001", "c_0001", "short_0001", "silent_0001"]
+    skipped = dict(summary.skipped)
+    assert skipped.keys() == {"broken.wav", "long.wav", "sub/b.mp3"}
+    assert "longer than 20 s" in skipped["long.wav"]
+    assert summary.unaligned_transcripts == []
+
+    c1 = found["c_0001"]
+    assert (c1.vad, c1.start, c1.end) == ("none", 0.0, 4.5)
+    assert c1.text == "mera number 9876543210 hai"
+    assert found["a_0001"].text is None
+    assert found["a_0001"].duration == pytest.approx(10.5, abs=0.002)
+    assert found["short_0001"].text == "haan"
+    assert found["short_0001"].tags == ["short"]
+
+
+def test_no_segment_respects_min_sec(tmp_path: Path) -> None:
+    src, out = make_calls(tmp_path), tmp_path / "data"
+    summary = ingest_folder(src, out, segment=False, min_s=2.0)
+    assert "short_0001" not in manifest(out)
+    assert dict(summary.skipped)["short.wav"] == "shorter than 2 s"
+
+
+def test_redact_applies_to_kept_transcripts(tmp_path: Path) -> None:
+    src, out = make_calls(tmp_path), tmp_path / "data"
+    ingest_folder(src, out, segment=False, redact_text=True)
+    assert manifest(out)["c_0001"].text == "mera number [PHONE] hai"
+
+
+def test_split_pause_controls_where_utterances_break(tmp_path: Path) -> None:
+    src = make_calls(tmp_path)
+    ingest_folder(src, tmp_path / "split", vad_method="energy", split_pause_s=0.8)
+    ingest_folder(src, tmp_path / "joined", vad_method="energy", split_pause_s=1.5)
+    assert {"a_0001", "a_0002"} <= manifest(tmp_path / "split").keys()
+    joined = manifest(tmp_path / "joined")
+    assert "a_0002" not in joined
+    assert (joined["a_0001"].start, joined["a_0001"].end) == pytest.approx((0.9, 9.6), abs=0.05)
+
+
+def test_min_and_max_sec_bound_segmented_utterances(tmp_path: Path) -> None:
+    src, out = make_calls(tmp_path), tmp_path / "data"
+    ingest_folder(src, out, vad_method="energy", min_s=2.0, max_s=10.0)
+    found = manifest(out)
+    assert "short_0001" not in found
+    assert sorted(k for k in found if k.startswith("sub__b")) == [
+        "sub__b_0001",
+        "sub__b_0002",
+        "sub__b_0003",
+    ]
+    assert all(2.0 <= e.duration <= 10.0 for e in found.values())
 
 
 def test_ingest_refuses_to_overwrite_without_force(tmp_path: Path) -> None:
@@ -119,33 +164,31 @@ def test_file_id(relative: str, expected: str) -> None:
     assert file_id(Path(relative)) == expected
 
 
-def test_cli_ingest(tmp_path: Path) -> None:
+def test_cli_ingest_segmented(tmp_path: Path) -> None:
     src, out = make_calls(tmp_path), tmp_path / "data"
-    result = runner.invoke(
-        app, ["ingest", str(src), "--out", str(out), "--redact", "--vad", "energy"]
-    )
+    result = runner.invoke(app, ["ingest", str(src), "--out", str(out), "--vad", "energy"])
     assert result.exit_code == 0, result.output
-    assert "7 utterances" in result.output
-    assert (out / "manifest.jsonl").is_file()
+    assert "8 utterances" in result.output
+    assert "use --no-segment" in result.output
 
     again = runner.invoke(app, ["ingest", str(src), "--out", str(out), "--vad", "energy"])
     assert again.exit_code == 1
     assert "--force" in again.output
 
 
+def test_cli_ingest_options(tmp_path: Path) -> None:
+    src, out = make_calls(tmp_path), tmp_path / "data"
+    args = ["ingest", str(src), "--out", str(out), "--no-segment", "--redact"]
+    args += ["--min-sec", "2", "--max-sec", "30", "--split-pause", "1.0"]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    found = manifest(out)
+    assert sorted(found) == ["a_0001", "c_0001", "long_0001", "silent_0001", "sub__b_0001"]
+    assert found["c_0001"].text == "mera number [PHONE] hai"
+
+
 def test_cli_ingest_rejects_bad_lengths(tmp_path: Path) -> None:
     src = make_calls(tmp_path)
-    result = runner.invoke(
-        app,
-        [
-            "ingest",
-            str(src),
-            "--out",
-            str(tmp_path / "d"),
-            "--min-seconds",
-            "5",
-            "--max-seconds",
-            "3",
-        ],
-    )
+    args = ["ingest", str(src), "--out", str(tmp_path / "d"), "--min-sec", "5", "--max-sec", "3"]
+    result = runner.invoke(app, args)
     assert result.exit_code != 0
