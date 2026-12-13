@@ -10,10 +10,23 @@ data, and shadow-route a candidate beside your live vendor before you switch.
 
 ```bash
 pip install -e ".[dev]"
+pip install -e ".[vad]"   # optional: Silero VAD (pulls in torch); without it, energy VAD is used
 tuner --help
 ```
 
-## Status: P0
+## Usage
 
-Package skeleton, CLI stubs and CI only. Every command prints "not implemented yet".
-See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+```bash
+# Cut recordings into 2-20 s utterances at 16 kHz mono; writes data/manifest.jsonl
+tuner ingest ./calls --out data/ --redact
+
+# Pick 300 utterances for the gold set, keeping the language and quality mix
+tuner gold init data/ --sample 300 --stratify lang,quality
+```
+
+See [docs/gold-format.md](docs/gold-format.md) for the gold-set format.
+
+## Status: P1
+
+Ingest and the gold-set format work. `gold serve`, `bench` and `report` still print
+"not implemented yet". See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
