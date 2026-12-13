@@ -19,7 +19,7 @@ from tuner.normalize import normalize
 GOLDEN: list[tuple[str, str]] = [
     # --- basics: case, punctuation, whitespace ---
     ("Hello, World!", "hello world"),
-    ("  multiple   spaces\there ", "multiple spaces there"),
+    ("  multiple   spaces\there ", "multiple spaces here"),
     ("मेरा नाम राम है।", "मेरा नाम राम है"),
     ("क्या? हाँ! ठीक है...", "क्या हां ठीक है"),
     ("(नमस्ते) — 'जी'", "नमस्ते जी"),

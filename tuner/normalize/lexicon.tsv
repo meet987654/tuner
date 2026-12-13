@@ -1,0 +1,72 @@
+# Spelling variants that should count as the same word.
+# Format: canonical<TAB>variant|variant|...  (variants may be several words)
+# English loanwords are canonical in Roman script; Hindi words in Devanagari.
+# Matching happens after lowercasing, punctuation removal and nukta/chandrabindu folding,
+# so "हाँ" and "हां", or "ज़" and "ज", are already the same before this file is used.
+
+# Months (dates are written "<day> <month> <year>")
+january	jan|जनवरी
+february	feb|फरवरी
+march	mar|मार्च
+april	apr|अप्रैल|अप्रेल
+may	मई
+june	jun|जून
+july	jul|जुलाई
+august	aug|अगस्त
+september	sep|sept|सितंबर|सितम्बर
+october	oct|अक्टूबर|अक्तूबर
+november	nov|नवंबर|नवम्बर
+december	dec|दिसंबर|दिसम्बर
+
+# English loanwords written in Devanagari
+ok	okay|ओके|ओकै
+loan	लोन
+emi	ईएमआई|ई एम आई
+bank	बैंक
+account	अकाउंट|अकॉउंट|एकाउंट|अकौंट|अकाउन्ट
+number	नंबर|नम्बर
+mobile	मोबाइल
+otp	ओटीपी|ओ टी पी
+card	कार्ड
+pin	पिन
+code	कोड
+pincode	पिनकोड
+phone	फोन
+payment	पेमेंट|पेमेन्ट
+sir	सर
+madam	मैडम|मेडम
+please	प्लीज|प्लीस
+sorry	सॉरी
+hello	हेलो|हैलो|हल्लो
+email	ईमेल|ई मेल|e mail
+kyc	केवाईसी|के वाई सी
+aadhaar	आधार|aadhar|adhar
+thank you	थैंक यू|थैंक्यू|थैंकयू|thanku|thank u|thankyou
+
+# Roman-script Hindi
+हां	haan|han|haa
+नहीं	nahi|nahin|nahee|नही
+है	hai
+हैं	hain
+मेरा	mera
+मेरी	meri
+मेरे	mere
+मुझे	mujhe
+आप	aap
+आपका	aapka
+क्या	kya
+ठीक	theek|thik
+जी	ji
+अच्छा	acha|achha|accha
+कितना	kitna
+पैसे	paise
+का	ka
+की	ki
+के	ke
+को	ko
+से	se
+हम	hum
+तुम	tum
+कल	kal
+आज	aaj
+चाहिए	chahiye|chahie|चाहिये
