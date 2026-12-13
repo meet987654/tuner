@@ -163,3 +163,7 @@ def test_equivalent_forms_match(group: list[str]) -> None:
 
 def test_golden_suite_is_large_enough() -> None:
     assert len(GOLDEN) >= 60
+
+
+def test_arab_is_a_word_not_a_number() -> None:
+    assert normalize("अरब देशों में") == "अरब देशों में"

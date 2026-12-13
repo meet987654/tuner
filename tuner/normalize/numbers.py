@@ -3,7 +3,8 @@
 Words are looked up after Unicode folding (no nukta, chandrabindu as anusvara), so the
 tables below are written in folded form: "हजार" not "हज़ार", "डेढ" not "डेढ़".
 
-Indian place values: हजार/thousand 10^3, लाख/lakh 10^5, करोड/crore 10^7, अरब 10^9.
+Indian place values: हजार/thousand 10^3, लाख/lakh 10^5, करोड/crore 10^7. "अरब" (10^9)
+is left out because it also means "Arab".
 """
 
 import re
@@ -69,7 +70,7 @@ MULTIPLIERS: dict[str, int] = {
     **dict.fromkeys(("लाख", "lakh", "lakhs", "lac", "laakh"), 10**5),
     "million": 10**6,
     **dict.fromkeys(("करोड", "crore", "crores", "karod", "karor"), 10**7),
-    **dict.fromkeys(("अरब", "arab", "billion"), 10**9),
+    "billion": 10**9,  # not "अरब": it also means "Arab"
 }
 MODIFIERS: dict[str, Fraction] = {
     **dict.fromkeys(("साढे", "sadhe", "saade", "saadhe", "sade"), Fraction(1, 2)),
