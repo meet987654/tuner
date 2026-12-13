@@ -26,9 +26,10 @@ int8 on CPU needs about 1 GB.
 From a 10-clip smoke run (not committed, not a result): whisper-tiny and whisper-base
 often answered in Roman script even with `language=hi`, which counts as nearly every
 word wrong against Devanagari references. Whisper-small answered in Devanagari.
-Whisper-small took about 6 s per 5 s clip with 4 CPU threads and about half that with 6.
-Some clips took up to 80 s because faster-whisper re-decodes at higher temperatures when
-its output looks unreliable.
+Whisper-small took about 6 s per 5 s clip with faster-whisper's default thread setting and
+about half that with `cpu_threads: 6` (12 was slower). Two of the 10 clips took 54 s and
+84 s. The likely cause, not confirmed, is faster-whisper re-decoding at higher temperatures
+when its output looks unreliable.
 
 ## Systems in the config
 
