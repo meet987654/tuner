@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+
+# Data and audio (never commit private calls)
+data/
+*.wav
+*.mp3
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Environments
+.venv/
+venv/
