@@ -25,6 +25,10 @@ app = typer.Typer(
 )
 gold_app = typer.Typer(help="Build and correct the gold reference set.", no_args_is_help=True)
 app.add_typer(gold_app, name="gold")
+shadow_app = typer.Typer(
+    help="Shadow-route live audio to a candidate system and compare.", no_args_is_help=True
+)
+app.add_typer(shadow_app, name="shadow")
 
 
 @app.command()
@@ -195,6 +199,73 @@ def report(
     target = out or run_dir / f"report.{fmt.value}"
     target.write_text(text, encoding="utf-8", newline="\n")
     typer.echo(f"wrote {target}")
+
+
+@shadow_app.command("serve")
+def shadow_serve(
+    config: Annotated[
+        Path, typer.Option("--config", "-c", exists=True, dir_okay=False, help="Shadow YAML.")
+    ],
+    host: Annotated[str, typer.Option(help="Address to listen on.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port.")] = 8000,
+) -> None:
+    """Serve POST /transcribe: primary result now, candidate in the background."""
+    from pydantic import ValidationError
+
+    try:
+        import uvicorn
+
+        from tuner.adapters import create_adapter
+        from tuner.shadow.app import create_app
+        from tuner.shadow.config import load_shadow_config
+        from tuner.shadow.store import ShadowStore
+    except ImportError as e:
+        typer.echo(f'error: {e.name} is not installed (pip install "tuner-asr[shadow]")', err=True)
+        raise typer.Exit(1) from e
+    try:
+        cfg = load_shadow_config(config)
+    except (ValueError, ValidationError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    adapters = []
+    for sc in (cfg.primary, cfg.candidate):
+        adapter = create_adapter(sc.adapter, sc.name, **sc.options)
+        reason = adapter.missing()
+        if reason:
+            typer.echo(f"error: {sc.name}: {reason}", err=True)
+            raise typer.Exit(1)
+        adapters.append(adapter)
+    app_ = create_app(
+        adapters[0],
+        adapters[1],
+        ShadowStore(cfg.db),
+        workers=cfg.workers,
+        max_pending=cfg.max_pending,
+    )
+    uvicorn.run(app_, host=host, port=port)
+
+
+@shadow_app.command("report")
+def shadow_report(
+    db: Annotated[Path, typer.Option(help="Shadow log written by the proxy.")] = Path(
+        "data/shadow/shadow.sqlite"
+    ),
+    top: Annotated[int, typer.Option(min=0, help="Largest disagreements to list.")] = 20,
+    out: Annotated[Path | None, typer.Option("--out", "-o", help="Write Markdown here.")] = None,
+) -> None:
+    """Agreement rate, latency and the largest disagreements between primary and candidate."""
+    from tuner.shadow.report import summarize, to_markdown
+    from tuner.shadow.store import ShadowStore
+
+    if not db.is_file():
+        typer.echo(f"error: {db} not found; run tuner shadow serve first", err=True)
+        raise typer.Exit(1)
+    text = to_markdown(summarize(ShadowStore(db), top=top))
+    if out:
+        out.write_text(text, encoding="utf-8", newline="\n")
+        typer.echo(f"wrote {out}")
+    else:
+        typer.echo(text)
 
 
 if __name__ == "__main__":

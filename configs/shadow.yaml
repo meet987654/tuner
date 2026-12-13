@@ -1,0 +1,17 @@
+# Shadow-route: callers get the primary's transcript; the candidate runs in the background
+# and both are logged to db (transcripts of live audio: keep it under data/, never commit).
+# Run:     tuner shadow serve --config configs/shadow.yaml
+# Call:    curl --data-binary @call.wav http://127.0.0.1:8000/transcribe
+# Report:  tuner shadow report --db data/shadow/shadow.sqlite
+
+primary:
+  name: whisper-small
+  adapter: faster_whisper
+  options: {model: small, language: hi, compute_type: int8, cpu_threads: 6}
+candidate:
+  name: whisper-base
+  adapter: faster_whisper
+  options: {model: base, language: hi, compute_type: int8, cpu_threads: 6}
+db: data/shadow/shadow.sqlite
+workers: 1
+max_pending: 100
