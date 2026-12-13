@@ -6,6 +6,8 @@
 data/
 *.wav
 *.mp3
+!tests/fixtures/**/*.wav
+!tests/fixtures/**/*.mp3
 
 # Python
 __pycache__/
