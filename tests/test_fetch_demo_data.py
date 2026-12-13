@@ -70,3 +70,9 @@ def test_write_utterance_rejects_m4a(tmp_path: Path) -> None:
 def test_safe_stem() -> None:
     assert fetch.safe_stem("844424931537866-594-f.m4a") == "844424931537866-594-f"
     assert fetch.safe_stem("a b/c.wav") == "c"
+
+
+def test_round_robin_alternates_until_all_queues_empty() -> None:
+    got = list(fetch.round_robin([[1, 2, 3], [10], [20, 21]]))
+    assert got == [(0, 1), (1, 10), (2, 20), (0, 2), (2, 21), (0, 3)]
+    assert list(fetch.round_robin([])) == []

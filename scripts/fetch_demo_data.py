@@ -15,8 +15,9 @@ Usage:
   tuner ingest data/raw/kathbath_hindi --out data/demo --no-segment
   tuner gold init data/demo --sample 300
 
-Only the parquet row groups needed are downloaded (about 16 MB per 100 clips), from
-evenly spaced parts of one validation shard, at a pinned dataset revision. Output is one
+Only some parquet row groups are downloaded (about 16-19 MB per 100 clips): by default 4
+evenly spaced groups from each of the two Hindi validation shards (about 140 MB), at a
+pinned dataset revision. Clips are taken round-robin across groups to spread speakers. Output is one
 <fname>.wav plus <fname>.txt per utterance, and fetch_info.json describing the source.
 Everything goes under data/, which is gitignored: never commit it.
 """
@@ -34,7 +35,8 @@ from typing import Any
 import soundfile as sf
 
 REPO_ID = "ai4bharat/Kathbath"
-SHARD = "hindi/valid-00000-of-00002.parquet"
+SHARDS = ("hindi/valid-00000-of-00002.parquet", "hindi/valid-00001-of-00002.parquet")
+COLUMNS = ["fname", "text", "audio_filepath", "duration"]
 MIN_S, MAX_S = 0.8, 20.0
 
 
@@ -48,7 +50,7 @@ def pick_row_groups(total: int, needed: int) -> list[int]:
 
 
 def row_group_order(total: int, needed: int) -> list[int]:
-    """Evenly spread groups first, then the rest in order, as top-ups if those run short."""
+    """Evenly spread indices first, then the rest in order, as top-ups if those run short."""
     spread = pick_row_groups(total, needed)
     return spread + [g for g in range(total) if g not in spread]
 
@@ -91,11 +93,17 @@ def write_utterance(out: Path, stem: str, audio: bytes, text: str) -> float:
     return duration
 
 
-def iter_rows(table: Any) -> Iterator[dict[str, Any]]:
-    yield from table.to_pylist()
+def round_robin(queues: list[list[int]]) -> Iterator[tuple[int, int]]:
+    """(queue index, item) taking one item from each queue in turn until all are empty."""
+    positions = [0] * len(queues)
+    while any(p < len(q) for p, q in zip(positions, queues, strict=True)):
+        for i, q in enumerate(queues):
+            if positions[i] < len(q):
+                yield i, q[positions[i]]
+                positions[i] += 1
 
 
-def fetch(out: Path, count: int, force: bool) -> dict[str, Any]:
+def fetch(out: Path, count: int, groups_per_shard: int, force: bool) -> dict[str, Any]:
     import pyarrow.parquet as pq
     from huggingface_hub import HfApi, HfFileSystem
 
@@ -105,33 +113,37 @@ def fetch(out: Path, count: int, force: bool) -> dict[str, Any]:
 
     revision = HfApi().dataset_info(REPO_ID).sha
     fs = HfFileSystem()
-    path = f"datasets/{REPO_ID}@{revision}/{SHARD}"
+    tables: list[Any] = []
+    used: list[dict[str, Any]] = []
+    for shard in SHARDS:
+        path = f"datasets/{REPO_ID}@{revision}/{shard}"
+        with fs.open(path, "rb", block_size=1 << 20) as f:
+            pf = pq.ParquetFile(f)
+            for g in pick_row_groups(pf.metadata.num_row_groups, groups_per_shard):
+                tables.append(pf.read_row_group(g, columns=COLUMNS))
+                used.append({"shard": shard, "row_group": g})
+                print(f"read {shard} row group {g}", file=sys.stderr)
+
+    # Within each group, take rows from evenly spread positions first; across groups,
+    # take one row from each in turn. Speakers are grouped in the files, so this spreads
+    # the sample over as many of them as the downloaded groups contain.
+    rows = [t.to_pylist() for t in tables]
+    per_group = math.ceil(count / len(rows))
+    queues = [row_group_order(len(r), min(per_group, len(r))) for r in rows]
     written: list[dict[str, Any]] = []
-    with fs.open(path, "rb", block_size=1 << 20) as f:
-        pf = pq.ParquetFile(f)
-        md = pf.metadata
-        per_group = max(1, md.row_group(0).num_rows)
-        groups = row_group_order(md.num_row_groups, math.ceil(count / per_group))
-        used: list[int] = []
-        for g in groups:
-            if len(written) >= count:
-                break
-            used.append(g)
-            table = pf.read_row_group(g, columns=["fname", "text", "audio_filepath", "duration"])
-            for row in iter_rows(table):
-                if len(written) >= count:
-                    break
-                if not (MIN_S <= (row["duration"] or 0) <= MAX_S):
-                    continue
-                stem = safe_stem(row["fname"])
-                seconds = write_utterance(out, stem, row["audio_filepath"]["bytes"], row["text"])
-                written.append({"stem": stem, "seconds": round(seconds, 3)})
-            print(f"row group {g}: {len(written)} utterances so far", file=sys.stderr)
+    for gi, ri in round_robin(queues):
+        if len(written) >= count:
+            break
+        row = rows[gi][ri]
+        if not (MIN_S <= (row["duration"] or 0) <= MAX_S):
+            continue
+        stem = safe_stem(row["fname"])
+        seconds = write_utterance(out, stem, row["audio_filepath"]["bytes"], row["text"])
+        written.append({"stem": stem, "seconds": round(seconds, 3)})
 
     info = {
         "source": f"https://huggingface.co/datasets/{REPO_ID}",
         "revision": revision,
-        "shard": SHARD,
         "row_groups": used,
         "utterances": len(written),
         "total_seconds": round(sum(w["seconds"] for w in written), 1),
@@ -146,9 +158,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=Path("data/raw/kathbath_hindi"))
     parser.add_argument("--count", type=int, default=300)
+    parser.add_argument("--groups-per-shard", type=int, default=4)
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
-    info = fetch(args.out, args.count, args.force)
+    info = fetch(args.out, args.count, args.groups_per_shard, args.force)
     print(json.dumps(info, indent=2))
 
 
