@@ -1,0 +1,8 @@
+{"reference": "मुझे ढाई लाख का लोन चाहिए", "hypothesis": "मुझे 2.5 लाख का loan चाहिए"}
+{"reference": "मेरा नंबर नौ आठ सात छह पांच चार तीन दो एक शून्य है", "hypothesis": "मेरा नंबर 98765 43210 है"}
+{"reference": "आज मौसम बहुत अच्छा है", "hypothesis": "आज मौसम अच्छा है"}
+{"reference": "please call me tomorrow", "hypothesis": "please call me tomorrow morning"}
+{"reference": "पिन कोड चार शून्य शून्य शून्य शून्य एक", "hypothesis": "पिन कोड 400001"}
+{"reference": "हाँ जी, ठीक है।", "hypothesis": "हां जी ठीक है"}
+{"reference": "किताब मेज पर रखी है", "hypothesis": "किताब में जपर रखी हैं"}
+{"reference": "बारह मार्च को आना", "hypothesis": "12 March को आना"}
