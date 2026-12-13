@@ -17,8 +17,11 @@ tuner --help
 ## Usage
 
 ```bash
-# Cut recordings into 2-20 s utterances at 16 kHz mono; writes data/manifest.jsonl
+# Cut recordings into 0.8-20 s utterances at 16 kHz mono; writes data/manifest.jsonl
 tuner ingest ./calls --out data/ --redact
+
+# Already-clipped dataset: one utterance per file, keep each same-name .txt transcript
+tuner ingest ./clips --out data/ --no-segment --redact
 
 # Pick 300 utterances for the gold set, keeping the language and quality mix
 tuner gold init data/ --sample 300 --stratify lang,quality

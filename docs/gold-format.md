@@ -30,7 +30,8 @@ Devanagari is stored as-is. Both files are plain text, easy to diff and fine to 
     "entities": [
       {"type": "amount", "text": "2.5 lakh", "value": "250000"},
       {"type": "pin", "text": "400001", "value": null}
-    ]
+    ],
+    "labels": []
   },
   "status": "corrected"
 }
@@ -46,6 +47,7 @@ Devanagari is stored as-is. Both files are plain text, easy to diff and fine to 
 | `tags.language_mix` | `hi` (Hindi), `en` (English), `hi-en` (code-mixed Hinglish), `other`, or `unknown`. Tag the language spoken, not the script it's written in. |
 | `tags.audio_quality` | `good`, `fair`, `poor`, or `unknown`. |
 | `tags.entities` | The words that matter most to a call flow (see below). |
+| `tags.labels` | Flags copied from ingest: `short` (under 2 s) and `telephony` (passed through 8 kHz with `--telephony`). |
 | `status` | `draft` (machine-made, not yet checked) or `corrected` (a human checked the text and tags). |
 
 ## Entities
@@ -81,9 +83,13 @@ is Tuner's headline metric, so tag every one you hear.
 
 ## How a gold set is made
 
-1. `tuner ingest ./calls --out data/ --redact` cuts recordings into 2-20 s clips and writes
-   `data/manifest.jsonl`. If a recording has a transcript in a `.txt` file with the same name,
-   and the recording fits in one clip, the transcript is kept (and redacted with `--redact`).
+1. `tuner ingest ./calls --out data/ --redact` cuts recordings into clips of 0.8-20 s
+   (`--min-sec`, `--max-sec`), starting a new clip at pauses of 0.8 s or more
+   (`--split-pause`), and writes `data/manifest.jsonl`. Transcripts can't be lined up with
+   the pieces, so they are dropped. For a dataset that is already clipped, use
+   `--no-segment`: each file stays one clip and its same-name `.txt` transcript is kept
+   (redacted with `--redact`). `--telephony` passes audio through 8 kHz to make it sound
+   like a phone line.
 2. `tuner gold init data/ --sample 300 --stratify lang,quality` picks 300 clips, keeping the
    same mix of language and audio quality as the whole set, and writes them as `draft` lines
    to `data/gold/gold.jsonl`. The same `--seed` always picks the same clips.
@@ -101,8 +107,8 @@ Both guesses are rough starting points for the human to fix:
   Roman together is `hi-en`. Roman script only, or no text, is `unknown`, because romanised
   Hindi and English look the same to a script check.
 - **audio_quality** is guessed from a rough signal-to-noise estimate: 25 dB or more is
-  `good`, 12-25 dB is `fair`, below that is `poor`. Recordings at 8 kHz (phone audio) are
-  never guessed better than `fair`.
+  `good`, 12-25 dB is `fair`, below that is `poor`. Recordings at 8 kHz (phone audio), real or
+  simulated with `--telephony`, are never guessed better than `fair`.
 
 ## Privacy
 
