@@ -33,5 +33,4 @@ Read docs/PLAN.md before any task. It holds the scope, metrics, phases and "done
 - **WER / CER**: word / character error rate. Lower is better.
 - **Normalized WER**: WER after the Indian normalizer (numbers, lakh/crore, script variants).
 - **Entity accuracy**: exact-match rate on amounts, phone numbers, PIN codes, dates and names.
-- **Shadow-route**: send live audio to a candidate model in parallel; the caller only gets the
-  primary result.
+- **Shadow-route**: send live audio to a candidate model in parallel; the caller only gets the primary result.
