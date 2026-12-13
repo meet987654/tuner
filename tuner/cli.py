@@ -1,11 +1,22 @@
-"""Tuner command-line interface. P0: every command is a stub."""
+"""Tuner command-line interface."""
+
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated
 
 import typer
 
 NOT_IMPLEMENTED = "not implemented yet"
 
+
+class VadChoice(StrEnum):
+    auto = "auto"
+    silero = "silero"
+    energy = "energy"
+
+
 # Stubs accept and ignore any arguments, so documented invocations like
-# `tuner ingest ./calls --out data/` already run and exit 0.
+# `tuner bench --config configs/bench.yaml` already run and exit 0.
 STUB_SETTINGS = {"allow_extra_args": True, "ignore_unknown_options": True}
 
 app = typer.Typer(
@@ -16,10 +27,53 @@ gold_app = typer.Typer(help="Build and correct the gold reference set.", no_args
 app.add_typer(gold_app, name="gold")
 
 
-@app.command(context_settings=STUB_SETTINGS)
-def ingest(ctx: typer.Context) -> None:
-    """Resample recordings, split into utterances, optionally redact."""
-    typer.echo(NOT_IMPLEMENTED)
+@app.command()
+def ingest(
+    folder: Annotated[
+        Path,
+        typer.Argument(exists=True, file_okay=False, help="Folder of wav/mp3 recordings."),
+    ],
+    out: Annotated[Path, typer.Option("--out", "-o", help="Output folder.")],
+    redact: Annotated[
+        bool, typer.Option(help="Mask phone numbers, account numbers and emails.")
+    ] = False,
+    vad: Annotated[VadChoice, typer.Option(help="Speech detector.")] = VadChoice.auto,
+    min_seconds: Annotated[float, typer.Option(min=0.1, help="Shortest utterance.")] = 2.0,
+    max_seconds: Annotated[float, typer.Option(min=1.0, help="Longest utterance.")] = 20.0,
+    force: Annotated[bool, typer.Option(help="Overwrite an existing manifest.")] = False,
+) -> None:
+    """Resample recordings to 16 kHz mono, split into utterances, write manifest.jsonl.
+
+    A transcript in a same-name .txt file is kept for recordings short enough to be one
+    utterance.
+    """
+    from tuner.ingest.pipeline import ingest_folder
+
+    if min_seconds >= max_seconds:
+        raise typer.BadParameter("--min-seconds must be less than --max-seconds")
+    try:
+        summary = ingest_folder(
+            folder,
+            out,
+            redact_text=redact,
+            vad_method=vad.value,
+            min_s=min_seconds,
+            max_s=max_seconds,
+            force=force,
+        )
+    except (FileExistsError, ImportError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+
+    for name, reason in summary.skipped:
+        typer.echo(f"skipped {name}: {reason}", err=True)
+    for name in summary.unaligned_transcripts:
+        typer.echo(f"transcript not kept for {name}: longer than one utterance", err=True)
+    methods = ", ".join(sorted(summary.vad_used)) or "-"
+    typer.echo(
+        f"{summary.files} files -> {summary.utterances} utterances "
+        f"({summary.seconds / 60:.1f} min, vad: {methods}) in {out}"
+    )
 
 
 @gold_app.command("init", context_settings=STUB_SETTINGS)
