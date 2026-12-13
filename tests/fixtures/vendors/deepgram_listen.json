@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "request_id": "00000000-0000-0000-0000-000000000000",
+    "duration": 3.0,
+    "channels": 1,
+    "models": ["00000000-0000-0000-0000-000000000001"]
+  },
+  "results": {
+    "channels": [
+      {
+        "alternatives": [
+          {
+            "transcript": "मुझे ढाई लाख का लोन चाहिए",
+            "confidence": 0.93,
+            "words": []
+          }
+        ]
+      }
+    ]
+  }
+}

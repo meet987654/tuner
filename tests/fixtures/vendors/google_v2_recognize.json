@@ -1,0 +1,15 @@
+{
+  "results": [
+    {
+      "alternatives": [{"transcript": "मुझे ढाई लाख", "confidence": 0.9}],
+      "resultEndOffset": "1.500s",
+      "languageCode": "hi-in"
+    },
+    {
+      "alternatives": [{"transcript": "का लोन चाहिए", "confidence": 0.88}],
+      "resultEndOffset": "3s",
+      "languageCode": "hi-in"
+    }
+  ],
+  "metadata": {"totalBilledDuration": "3s"}
+}
