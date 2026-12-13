@@ -1,0 +1,112 @@
+# Gold-set format
+
+The gold set is the answer key. It holds short clips of your call audio, each with the words
+a person actually heard, checked by a human. Tuner scores every speech-to-text system
+against it, so the scores can only be as good as these transcripts.
+
+## Where it lives
+
+```text
+data/
+  manifest.jsonl      # every utterance `tuner ingest` cut, one per line
+  audio/              # the utterances as 16 kHz mono wav files
+  gold/
+    gold.jsonl        # the gold set: one utterance per line
+```
+
+Each file is [JSON Lines](https://jsonlines.org/): one JSON object per line, UTF-8, so
+Devanagari is stored as-is. Both files are plain text, easy to diff and fine to edit by hand.
+
+## One line of gold.jsonl
+
+```json
+{
+  "id": "call1_0003",
+  "audio_path": "../audio/call1_0003.wav",
+  "reference_text": "मुझे 2.5 lakh का loan चाहिए, pin code 400001",
+  "tags": {
+    "language_mix": "hi-en",
+    "audio_quality": "fair",
+    "entities": [
+      {"type": "amount", "text": "2.5 lakh", "value": "250000"},
+      {"type": "pin", "text": "400001", "value": null}
+    ]
+  },
+  "status": "corrected"
+}
+```
+
+(Shown over several lines here; in the file it sits on a single line.)
+
+| Field | What it means |
+| --- | --- |
+| `id` | Unique name of the utterance. It comes from the recording's path plus a number: `sub/call1.wav` gives `sub__call1_0001`, `sub__call1_0002`, and so on. |
+| `audio_path` | The clip, relative to the folder that holds `gold.jsonl`. |
+| `reference_text` | Exactly what was said. Empty until someone writes or checks it. |
+| `tags.language_mix` | `hi` (Hindi), `en` (English), `hi-en` (code-mixed Hinglish), `other`, or `unknown`. Tag the language spoken, not the script it's written in. |
+| `tags.audio_quality` | `good`, `fair`, `poor`, or `unknown`. |
+| `tags.entities` | The words that matter most to a call flow (see below). |
+| `status` | `draft` (machine-made, not yet checked) or `corrected` (a human checked the text and tags). |
+
+## Entities
+
+An entity is a piece of the transcript that breaks a call if it's misheard. Entity accuracy
+is Tuner's headline metric, so tag every one you hear.
+
+| `type` | Examples |
+| --- | --- |
+| `amount` | "2.5 lakh", "₹2,50,000", "dhai sau rupaye" |
+| `phone` | "98765 43210" |
+| `pin` | "400001" |
+| `date` | "12 March", "kal", "15/08/2024" |
+| `name` | "Ravi Kumar" |
+| `id` | Order, policy, loan or ticket numbers |
+
+- `text` must be copied **exactly** as it appears in `reference_text`. Tuner rejects the file
+  if it doesn't match.
+- `value` is optional: the canonical form, such as `"250000"` for "2.5 lakh". It lets "2.5
+  lakh" and "250000" count as the same answer.
+
+## Writing the reference text
+
+- Write what was said, not what was meant. If the caller said "dhai lakh", write "dhai lakh",
+  not "2.5 lakh".
+- Keep each word in the script the speaker would naturally use: Hindi words in Devanagari,
+  English words like "loan" or "EMI" in Roman. Be consistent across the set.
+- Write numbers the way they were spoken: digits for digit strings ("400001"), words for
+  spoken amounts ("dhai lakh").
+- Leave out fillers ("umm", "haan haan") only if you do so everywhere.
+- If a part can't be made out, keep the clip and write `[inaudible]` for that part. If none
+  of it can be made out, delete the line.
+
+## How a gold set is made
+
+1. `tuner ingest ./calls --out data/ --redact` cuts recordings into 2-20 s clips and writes
+   `data/manifest.jsonl`. If a recording has a transcript in a `.txt` file with the same name,
+   and the recording fits in one clip, the transcript is kept (and redacted with `--redact`).
+2. `tuner gold init data/ --sample 300 --stratify lang,quality` picks 300 clips, keeping the
+   same mix of language and audio quality as the whole set, and writes them as `draft` lines
+   to `data/gold/gold.jsonl`. The same `--seed` always picks the same clips.
+3. A person listens to each clip, fixes `reference_text`, the tags and the entities, and sets
+   `status` to `corrected`.
+
+`gold init` refuses to overwrite an existing `gold.jsonl`, because that file holds human
+work. Use `--force` only when you mean to start over.
+
+## Tags that `gold init` guesses
+
+Both guesses are rough starting points for the human to fix:
+
+- **language_mix** is guessed from the script alone. Devanagari only is `hi`; Devanagari and
+  Roman together is `hi-en`. Roman script only, or no text, is `unknown`, because romanised
+  Hindi and English look the same to a script check.
+- **audio_quality** is guessed from a rough signal-to-noise estimate: 25 dB or more is
+  `good`, 12-25 dB is `fair`, below that is `poor`. Recordings at 8 kHz (phone audio) are
+  never guessed better than `fair`.
+
+## Privacy
+
+Gold sets built from your own calls contain personal data. Keep them out of this
+repository: `.gitignore` already excludes `data/` and audio files. `--redact` masks phone
+numbers, account and card numbers and emails in transcripts. It does not catch names or
+numbers that are spelled out in words, so check by hand before sharing anything.
