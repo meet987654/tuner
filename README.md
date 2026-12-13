@@ -29,7 +29,8 @@ tuner gold init data/ --sample 300 --stratify lang,quality
 
 See [docs/gold-format.md](docs/gold-format.md) for the gold-set format.
 
-## Status: P1
+## Status: P2
 
-Ingest and the gold-set format work. `gold serve`, `bench` and `report` still print
+Ingest, the gold-set format, the Indian normalizer and the scorer work (see
+[docs/scoring.md](docs/scoring.md)). `gold serve`, `bench` and `report` still print
 "not implemented yet". See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
