@@ -24,6 +24,11 @@ dependencies = [
 vad = [
     "silero-vad>=5.1",
 ]
+# Only for scripts/fetch_demo_data.py.
+demo = [
+    "huggingface_hub>=0.24",
+    "pyarrow>=15",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.5",
