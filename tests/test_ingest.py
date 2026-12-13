@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 import soundfile as sf
 from typer.testing import CliRunner
@@ -192,3 +193,31 @@ def test_cli_ingest_rejects_bad_lengths(tmp_path: Path) -> None:
     args = ["ingest", str(src), "--out", str(tmp_path / "d"), "--min-sec", "5", "--max-sec", "3"]
     result = runner.invoke(app, args)
     assert result.exit_code != 0
+
+
+def test_telephony_tags_and_band_limits_utterances(tmp_path: Path) -> None:
+    src = tmp_path / "calls"
+    wide = audio_gen.tone(3.0, 16000, freq=1000) + audio_gen.tone(3.0, 16000, freq=6000)
+    audio_gen.write(src / "w.wav", wide, 16000)
+    out = tmp_path / "data"
+    result = runner.invoke(
+        app, ["ingest", str(src), "--out", str(out), "--no-segment", "--telephony"]
+    )
+    assert result.exit_code == 0, result.output
+    entry = manifest(out)["w_0001"]
+    assert entry.tags == ["telephony"]
+    assert entry.source_sample_rate == 16000
+    samples, _ = sf.read(out / entry.path, dtype="float32")
+    spectrum = np.abs(np.fft.rfft(samples)) ** 2
+    freqs = np.fft.rfftfreq(len(samples), 1 / 16000)
+    assert spectrum[freqs > 4000].sum() < spectrum[freqs <= 4000].sum() * 1e-3
+
+
+def test_without_telephony_high_frequencies_survive(tmp_path: Path) -> None:
+    src = tmp_path / "calls"
+    audio_gen.write(src / "w.wav", audio_gen.tone(3.0, 16000, freq=6000), 16000)
+    ingest_folder(src, tmp_path / "data", segment=False)
+    entry = manifest(tmp_path / "data")["w_0001"]
+    assert entry.tags == []
+    samples, _ = sf.read(tmp_path / "data" / entry.path, dtype="float32")
+    assert np.abs(samples).max() > 0.25

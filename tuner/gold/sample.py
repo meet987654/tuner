@@ -66,7 +66,9 @@ def to_gold(entry: ManifestEntry, data_dir: Path, gold_dir: Path) -> GoldUtteran
         reference_text=entry.text or "",
         tags=Tags(
             language_mix=guess_language_mix(entry.text),
-            audio_quality=guess_audio_quality(entry.snr_db, entry.source_sample_rate),
+            audio_quality=guess_audio_quality(
+                entry.snr_db, entry.source_sample_rate, telephony="telephony" in entry.tags
+            ),
             labels=list(entry.tags),
         ),
     )

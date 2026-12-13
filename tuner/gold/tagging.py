@@ -33,14 +33,17 @@ def guess_language_mix(text: str | None) -> LanguageMix:
     return LanguageMix.unknown
 
 
-def guess_audio_quality(snr_db: float, source_sample_rate: int) -> AudioQuality:
-    """From the SNR estimate; 8 kHz phone audio is capped at "fair"."""
+def guess_audio_quality(
+    snr_db: float, source_sample_rate: int, telephony: bool = False
+) -> AudioQuality:
+    """From the SNR estimate; 8 kHz phone audio (real or simulated) is capped at "fair"."""
     if snr_db >= GOOD_SNR_DB:
         quality = AudioQuality.good
     elif snr_db >= FAIR_SNR_DB:
         quality = AudioQuality.fair
     else:
         quality = AudioQuality.poor
-    if quality is AudioQuality.good and source_sample_rate <= NARROWBAND_MAX_HZ:
+    narrowband = telephony or source_sample_rate <= NARROWBAND_MAX_HZ
+    if quality is AudioQuality.good and narrowband:
         return AudioQuality.fair
     return quality

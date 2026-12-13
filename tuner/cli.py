@@ -55,6 +55,9 @@ def ingest(
             help="Keep each file as one utterance with its same-name .txt transcript.",
         ),
     ] = False,
+    telephony: Annotated[
+        bool, typer.Option(help="Pass audio through 8 kHz to simulate a phone line.")
+    ] = False,
     force: Annotated[bool, typer.Option(help="Overwrite an existing manifest.")] = False,
 ) -> None:
     """Resample recordings to 16 kHz mono, split into utterances, write manifest.jsonl.
@@ -76,6 +79,7 @@ def ingest(
             max_s=max_sec,
             split_pause_s=split_pause,
             segment=not no_segment,
+            telephony=telephony,
             force=force,
         )
     except (FileExistsError, ImportError, ValueError) as e:

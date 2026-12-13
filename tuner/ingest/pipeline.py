@@ -6,7 +6,13 @@ from pathlib import Path
 
 import numpy as np
 
-from tuner.ingest.audio import TARGET_SR, find_audio_files, load_audio, write_wav
+from tuner.ingest.audio import (
+    TARGET_SR,
+    find_audio_files,
+    load_audio,
+    simulate_telephony,
+    write_wav,
+)
 from tuner.ingest.manifest import MANIFEST_NAME, ManifestEntry
 from tuner.ingest.redact import redact
 from tuner.ingest.vad import Region, VadMethod, frame_db, speech_regions, to_utterances
@@ -49,6 +55,15 @@ def estimate_snr_db(segment: np.ndarray, noise_floor_db: float) -> float:
     return float(np.clip(np.percentile(db, 90) - noise_floor_db, 0.0, MAX_SNR_DB))
 
 
+def _tags(duration: float, telephony: bool) -> list[str]:
+    tags = []
+    if duration < SHORT_S:
+        tags.append("short")
+    if telephony:
+        tags.append("telephony")
+    return tags
+
+
 def _check_unique_ids(src: Path, files: list[Path]) -> None:
     seen: dict[str, Path] = {}
     for f in files:
@@ -69,6 +84,7 @@ def ingest_folder(
     max_s: float = 20.0,
     split_pause_s: float = 0.8,
     segment: bool = True,
+    telephony: bool = False,
     force: bool = False,
 ) -> IngestSummary:
     """Turn every wav/mp3 under src into utterances under out, and write the manifest.
@@ -80,7 +96,8 @@ def ingest_folder(
     With segment=False, each file is one utterance (for datasets that are already clipped)
     and its same-name .txt transcript is kept. Files outside min_s to max_s are skipped.
 
-    Utterances shorter than 2 s are tagged "short".
+    With telephony=True, audio is passed through 8 kHz to sound like a phone line, and
+    utterances are tagged "telephony". Utterances shorter than 2 s are tagged "short".
     """
     manifest_path = out / MANIFEST_NAME
     if manifest_path.exists() and not force:
@@ -100,6 +117,8 @@ def ingest_folder(
             summary.skipped.append((rel.as_posix(), f"unreadable ({e})"))
             continue
         summary.files += 1
+        if telephony:
+            audio = simulate_telephony(audio)
 
         transcript = read_transcript(path)
         if transcript is not None and redact_text:
@@ -149,7 +168,7 @@ def ingest_folder(
                     snr_db=round(estimate_snr_db(clip, noise_floor_db), 1),
                     vad=method,
                     text=text,
-                    tags=["short"] if len(clip) / TARGET_SR < SHORT_S else [],
+                    tags=_tags(len(clip) / TARGET_SR, telephony),
                 )
             )
             summary.utterances += 1

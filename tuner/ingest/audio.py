@@ -7,6 +7,7 @@ import soundfile as sf
 import soxr
 
 TARGET_SR = 16_000
+TELEPHONY_SR = 8_000
 AUDIO_EXTENSIONS = frozenset({".wav", ".mp3"})
 
 
@@ -20,6 +21,16 @@ def load_audio(path: Path, target_sr: int = TARGET_SR) -> tuple[np.ndarray, int]
     if sr != target_sr:
         mono = soxr.resample(mono, sr, target_sr)
     return np.ascontiguousarray(mono, dtype=np.float32), int(sr)
+
+
+def simulate_telephony(samples: np.ndarray, sr: int = TARGET_SR) -> np.ndarray:
+    """Resample to 8 kHz and back, dropping everything above 4 kHz like a phone line."""
+    narrow = soxr.resample(samples, sr, TELEPHONY_SR)
+    restored = soxr.resample(narrow, TELEPHONY_SR, sr)
+    # Resampling can be off by a sample; keep the original length so timestamps line up.
+    if len(restored) < len(samples):
+        restored = np.pad(restored, (0, len(samples) - len(restored)))
+    return np.ascontiguousarray(restored[: len(samples)], dtype=np.float32)
 
 
 def write_wav(path: Path, samples: np.ndarray, sr: int = TARGET_SR) -> None:

@@ -1,10 +1,17 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 from tests import audio_gen
-from tuner.ingest.audio import TARGET_SR, find_audio_files, load_audio, write_wav
+from tuner.ingest.audio import (
+    TARGET_SR,
+    find_audio_files,
+    load_audio,
+    simulate_telephony,
+    write_wav,
+)
 
 
 def test_load_resamples_8k_stereo_to_16k_mono(tmp_path: Path) -> None:
@@ -38,3 +45,25 @@ def test_find_audio_files_is_recursive_sorted_and_filtered(tmp_path: Path) -> No
         (tmp_path / name).write_bytes(b"")
     found = [p.relative_to(tmp_path).as_posix() for p in find_audio_files(tmp_path)]
     assert found == ["a/c.MP3", "b.wav"]
+
+
+def band_energy(samples: np.ndarray, sr: int, low: float, high: float) -> float:
+    spectrum = np.abs(np.fft.rfft(samples)) ** 2
+    freqs = np.fft.rfftfreq(len(samples), 1 / sr)
+    return float(spectrum[(freqs >= low) & (freqs < high)].sum())
+
+
+@pytest.mark.parametrize("seconds", [1.0, 1.00003, 0.5003])
+def test_simulate_telephony_removes_content_above_4khz(seconds: float) -> None:
+    mixed = audio_gen.tone(seconds, TARGET_SR, freq=1000) + audio_gen.tone(
+        seconds, TARGET_SR, freq=6000
+    )
+    phone = simulate_telephony(mixed)
+    assert len(phone) == len(mixed)
+    assert phone.dtype == np.float32
+    before_high = band_energy(mixed, TARGET_SR, 5500, 6500)
+    after_high = band_energy(phone, TARGET_SR, 5500, 6500)
+    before_low = band_energy(mixed, TARGET_SR, 900, 1100)
+    after_low = band_energy(phone, TARGET_SR, 900, 1100)
+    assert after_high < before_high * 1e-3
+    assert after_low == pytest.approx(before_low, rel=0.05)

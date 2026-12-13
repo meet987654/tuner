@@ -44,6 +44,11 @@ def test_guess_audio_quality(snr: float, sr: int, expected: AudioQuality) -> Non
     assert guess_audio_quality(snr, sr) is expected
 
 
+def test_guess_audio_quality_caps_simulated_telephony() -> None:
+    assert guess_audio_quality(40.0, 16000, telephony=True) is AudioQuality.fair
+    assert guess_audio_quality(5.0, 16000, telephony=True) is AudioQuality.poor
+
+
 @pytest.mark.parametrize(
     ("sizes", "n", "expected"),
     [
