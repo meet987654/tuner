@@ -1,0 +1,70 @@
+# Demo data
+
+Tuner's public demo uses 300 Hindi utterances from **Kathbath**, a dataset of people
+reading Hindi sentences aloud, released by AI4Bharat (IIT Madras). No audio or transcripts
+are stored in this repository; `scripts/fetch_demo_data.py` downloads them into `data/`,
+which is gitignored.
+
+## Source
+
+| | |
+| --- | --- |
+| Dataset | Kathbath, part of IndicSUPERB ([paper](https://arxiv.org/abs/2208.11761)) |
+| Where | https://huggingface.co/datasets/ai4bharat/Kathbath (gated: log in and accept the conditions) |
+| Revision | `5b9e92849222026d9141acba4e8434fe816396bf` |
+| Part used | `hindi/valid-00000-of-00002.parquet`, row groups 0, 8, 15, 1 (about 64 MB downloaded) |
+| Fetched | 2026-12-13 |
+
+## Licence
+
+AI4Bharat's licence statement ([IndicSUPERB README](https://github.com/AI4Bharat/IndicSUPERB#license),
+repeated on the Hugging Face card):
+
+> The IndicSUPERB dataset is released under this licensing scheme:
+> - We do not own any of the raw text used in creating this dataset. The text data comes
+>   from the IndicCorp dataset which is a crawl of publicly available websites.
+> - The audio transcriptions of the raw text and labelled annotations of the datasets have
+>   been created by us.
+> - We license the actual packaging of all this data under the Creative Commons CC0
+>   license ("no rights reserved").
+> - To the extent possible under law, AI4Bharat has waived all copyright and related or
+>   neighboring rights to the IndicSUPERB dataset.
+> - This work is published from: India.
+
+The Hugging Face metadata field says `cc-by-4.0` instead. Both allow use in a public demo.
+We follow the stricter one: credit AI4Bharat and cite the paper above.
+
+## Reproduce
+
+```bash
+pip install -e ".[demo]"
+export HF_TOKEN=...   # read token; your account must have accepted the conditions
+python scripts/fetch_demo_data.py --out data/raw/kathbath_hindi --count 300
+tuner ingest data/raw/kathbath_hindi --out data/demo --no-segment
+tuner gold init data/demo --sample 300 --stratify lang,quality
+```
+
+## What's in it
+
+From `data/demo/gold/gold.jsonl` after the commands above:
+
+| | |
+| --- | --- |
+| Utterances | 300 (24.3 min) |
+| Duration | 2.3-10.7 s each, median 4.6 s |
+| Audio | 16 kHz mono wav (as distributed), no `--telephony` |
+| `language_mix` | `hi`: 300 |
+| `audio_quality` | `good`: 271, `fair`: 29, `poor`: 0 (guessed from SNR, median 38 dB) |
+| `labels` | none (no clip under 2 s, no telephony) |
+| Speakers | 10, all marked female in the file names, 63 clips at most from one speaker |
+| Transcripts | all Devanagari; no digits or Roman letters |
+
+## Limits of this demo
+
+- **Not call audio.** It's clean, read speech at 16 kHz. Real calls are 8 kHz,
+  spontaneous, noisy and code-mixed. Use `--telephony` to approximate the phone band.
+- **Narrow speaker mix.** The shard is grouped by speaker, so 300 clips reach only 10
+  speakers, all female. Scores won't generalise to other voices.
+- **Few entities.** Kathbath transcripts spell numbers out as words and contain no
+  Hinglish, so entity accuracy and code-mixing are barely tested.
+- **Tags are machine guesses.** All 300 lines are `draft`; nobody has corrected them yet.
