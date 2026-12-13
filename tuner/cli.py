@@ -136,16 +136,65 @@ def gold_serve(ctx: typer.Context) -> None:
     typer.echo(NOT_IMPLEMENTED)
 
 
-@app.command(context_settings=STUB_SETTINGS)
-def bench(ctx: typer.Context) -> None:
-    """Run every configured system on the gold set and score it."""
-    typer.echo(NOT_IMPLEMENTED)
+class ReportFormat(StrEnum):
+    html = "html"
+    md = "md"
 
 
-@app.command(context_settings=STUB_SETTINGS)
-def report(ctx: typer.Context) -> None:
-    """Render a benchmark run as HTML or Markdown."""
-    typer.echo(NOT_IMPLEMENTED)
+@app.command()
+def bench(
+    config: Annotated[
+        Path, typer.Option("--config", "-c", exists=True, dir_okay=False, help="Bench YAML.")
+    ],
+    limit: Annotated[
+        int | None, typer.Option(min=1, help="Only the first N utterances (for a quick try).")
+    ] = None,
+) -> None:
+    """Run every configured system on the gold set and score it.
+
+    Systems whose API key or package is missing are skipped with a reason. Results are
+    cached by (system, audio hash), so re-running only transcribes what is new.
+    """
+    from pydantic import ValidationError
+
+    from tuner.bench.config import load_config
+    from tuner.bench.runner import run_bench
+
+    try:
+        cfg = load_config(config)
+        out = run_bench(cfg, limit=limit, log=typer.echo)
+    except (FileNotFoundError, ValueError, ValidationError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    typer.echo(f"wrote {out}")
+
+
+@app.command()
+def report(
+    run: Annotated[
+        Path,
+        typer.Argument(help='Run folder from `tuner bench`, or "latest" for the newest in runs/.'),
+    ],
+    fmt: Annotated[ReportFormat, typer.Option("--format", "-f", help="html or md.")] = (
+        ReportFormat.html
+    ),
+    out: Annotated[
+        Path | None, typer.Option("--out", "-o", help="Output file (default: RUN/report.<fmt>).")
+    ] = None,
+    runs_dir: Annotated[Path, typer.Option(help='Where "latest" looks.')] = Path("runs"),
+) -> None:
+    """Render a benchmark run as HTML or Markdown: ranking with CIs, per-tag WER, worst 20."""
+    from tuner.report.render import latest_run, render
+
+    try:
+        run_dir = latest_run(runs_dir) if str(run) in ("latest", "runs/latest") else run
+        text = render(run_dir, fmt.value)
+    except (FileNotFoundError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    target = out or run_dir / f"report.{fmt.value}"
+    target.write_text(text, encoding="utf-8", newline="\n")
+    typer.echo(f"wrote {target}")
 
 
 if __name__ == "__main__":

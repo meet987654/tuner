@@ -24,8 +24,6 @@ def test_gold_help_lists_subcommands() -> None:
     "args",
     [
         ["gold", "serve", "data/gold"],
-        ["bench", "--config", "configs/bench.yaml"],
-        ["report", "runs/latest", "--format", "html"],
     ],
 )
 def test_stubs_print_not_implemented_and_exit_zero(args: list[str]) -> None:

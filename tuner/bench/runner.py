@@ -1,0 +1,317 @@
+"""`tuner bench`: run every configured system on a gold set, score it, write a run folder.
+
+A run folder (runs/<name>/) holds only numbers, plus the worst examples per system:
+
+- run.json         when, where, which systems and versions, which were skipped and why
+- scores.json      corpus metrics with paired bootstrap CIs, pairwise gaps, per-tag WER
+- utterances.jsonl per-utterance error counts and latency (no text)
+- worst.json       the worst N utterances per system, with reference and output text
+
+Transcripts themselves stay in the SQLite cache under data/ (gitignored).
+"""
+
+import json
+import os
+import platform
+import subprocess
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import soundfile as sf
+
+import tuner
+from tuner.adapters import AdapterError, ASRAdapter, create_adapter
+from tuner.bench.cache import ResultCache, audio_sha256
+from tuner.bench.config import BenchConfig
+from tuner.gold.schema import GoldUtterance
+from tuner.jsonl import read_jsonl
+from tuner.score import Interval, UtteranceScore, entity_hits, paired_bootstrap, score_utterance
+
+Log = Callable[[str], None]
+AdapterFactory = Callable[..., ASRAdapter]
+METRICS = ("wer_norm", "wer_raw", "cer_norm", "cer_raw")
+
+
+@dataclass
+class Item:
+    utterance: GoldUtterance
+    audio: Path
+    duration_s: float
+    audio_hash: str
+
+
+@dataclass
+class SystemRun:
+    name: str
+    adapter: str
+    version: str
+    price: dict[str, Any] | None
+    hypotheses: list[str] = field(default_factory=list)
+    latencies: list[float] = field(default_factory=list)
+    costs: list[float | None] = field(default_factory=list)
+    failed: list[bool] = field(default_factory=list)
+    cached: int = 0
+    scores: list[UtteranceScore] = field(default_factory=list)
+    entities: list[tuple[int, int]] = field(default_factory=list)
+
+
+def _git_commit() -> str | None:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
+
+
+def load_items(gold_path: Path, limit: int | None = None) -> list[Item]:
+    utterances = read_jsonl(gold_path, GoldUtterance)
+    if limit is not None:
+        utterances = utterances[:limit]
+    items = []
+    for u in utterances:
+        audio = (gold_path.parent / u.audio_path).resolve()
+        items.append(Item(u, audio, sf.info(audio).duration, audio_sha256(audio)))
+    return items
+
+
+def transcribe_all(
+    adapter: ASRAdapter, items: list[Item], cache: ResultCache, log: Log
+) -> SystemRun:
+    version = adapter.version()
+    price = adapter.price
+    run = SystemRun(
+        adapter.name,
+        adapter.kind,
+        version,
+        None
+        if price is None
+        else {
+            "usd_per_minute": price.usd_per_minute,
+            "source": price.source,
+            "checked": price.checked,
+        },
+    )
+    warmed = False
+    for i, item in enumerate(items, start=1):
+        hit = cache.get(adapter.name, item.audio_hash, version)
+        failed = False
+        if hit is not None:
+            result, run.cached = hit, run.cached + 1
+        else:
+            if not warmed and hasattr(adapter, "warm_up"):
+                adapter.warm_up()
+            warmed = True
+            try:
+                result = adapter.transcribe(item.audio)
+                cache.put(adapter.name, item.audio_hash, version, result)
+            except AdapterError as e:
+                log(f"  {adapter.name}: {item.utterance.id}: {e}")
+                result, failed = None, True
+        run.hypotheses.append(result.text if result else "")
+        run.latencies.append(result.latency_s if result else float("nan"))
+        run.costs.append(result.cost_usd if result else None)
+        run.failed.append(failed)
+        if i % 25 == 0 or i == len(items):
+            log(f"  {adapter.name}: {i}/{len(items)} ({run.cached} from cache)")
+    return run
+
+
+def _interval(ci: Interval) -> dict[str, float]:
+    return {"estimate": ci.estimate, "low": ci.low, "high": ci.high}
+
+
+def _accuracy(ci: Interval) -> dict[str, float]:
+    """Entity accuracy from a miss-rate interval."""
+    return {"estimate": 1 - ci.estimate, "low": 1 - ci.high, "high": 1 - ci.low}
+
+
+def _counts(run: SystemRun, metric: str) -> tuple[list[int], list[int]]:
+    errors = [getattr(s, metric).errors for s in run.scores]
+    lengths = [getattr(s, metric).ref_len for s in run.scores]
+    return errors, lengths
+
+
+def _tag_values(u: GoldUtterance) -> dict[str, list[str]]:
+    return {
+        "language_mix": [u.tags.language_mix.value],
+        "audio_quality": [u.tags.audio_quality.value],
+        "labels": list(u.tags.labels) or ["(none)"],
+    }
+
+
+def summarize(runs: list[SystemRun], items: list[Item], config: BenchConfig) -> dict[str, Any]:
+    """Corpus metrics with paired bootstrap CIs, pairwise gaps and per-tag WER."""
+    boot: dict[str, Any] = {}
+    for metric in METRICS:
+        lengths = _counts(runs[0], metric)[1] if runs else []
+        errors = {r.name: _counts(r, metric)[0] for r in runs}
+        boot[metric] = paired_bootstrap(errors, lengths, config.resamples, config.seed)
+    entity_totals = [t for _, t in runs[0].entities] if runs else []
+    has_entities = sum(entity_totals) > 0
+    entity_boot = (
+        paired_bootstrap(
+            {r.name: [t - h for h, t in r.entities] for r in runs},
+            entity_totals,
+            config.resamples,
+            config.seed,
+        )
+        if has_entities
+        else None
+    )
+
+    durations = np.array([it.duration_s for it in items])
+    systems = []
+    for r in runs:
+        lat = np.array(r.latencies) / durations * 60  # seconds per audio minute
+        lat = lat[np.isfinite(lat)]
+        price = r.price
+        systems.append(
+            {
+                "name": r.name,
+                "adapter": r.adapter,
+                "version": r.version,
+                "utterances": len(r.scores),
+                "failures": sum(r.failed),
+                "from_cache": r.cached,
+                **{m: _interval(boot[m].systems[r.name]) for m in METRICS},
+                "entity_accuracy": _accuracy(entity_boot.systems[r.name]) if entity_boot else None,
+                "entities": int(sum(entity_totals)),
+                "latency_s_per_audio_min": {
+                    "p50": float(np.percentile(lat, 50)) if lat.size else None,
+                    "p95": float(np.percentile(lat, 95)) if lat.size else None,
+                },
+                "cost_per_1000_min_usd": price["usd_per_minute"] * 1000 if price else None,
+                "price": price,
+            }
+        )
+    ranking = sorted(systems, key=lambda s: s["wer_norm"]["estimate"])
+    pairs = (
+        [
+            {"a": p.a, "b": p.b, "diff": _interval(p.diff), "a_better_share": p.a_better_share}
+            for p in boot["wer_norm"].pairs
+        ]
+        if runs
+        else []
+    )
+
+    per_tag: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for dimension in ("language_mix", "audio_quality", "labels"):
+        groups: dict[str, list[int]] = defaultdict(list)
+        for i, it in enumerate(items):
+            for value in _tag_values(it.utterance)[dimension]:
+                groups[value].append(i)
+        for value, idx in sorted(groups.items()):
+            row: dict[str, Any] = {"utterances": len(idx), "wer_norm": {}}
+            for r in runs:
+                err = sum(r.scores[i].wer_norm.errors for i in idx)
+                n = sum(r.scores[i].wer_norm.ref_len for i in idx)
+                row["wer_norm"][r.name] = err / n if n else None
+            per_tag[dimension][value] = row
+
+    return {
+        "ranking": [s["name"] for s in ranking],
+        "systems": ranking,
+        "pairs": pairs,
+        "per_tag": per_tag,
+        "bootstrap": {"resamples": config.resamples, "seed": config.seed, "confidence": 0.95},
+    }
+
+
+def worst_examples(run: SystemRun, items: list[Item], n: int) -> list[dict[str, Any]]:
+    order = sorted(
+        range(len(items)),
+        key=lambda i: (-run.scores[i].wer_norm.rate, -run.scores[i].wer_norm.errors, i),
+    )
+    return [
+        {
+            "id": items[i].utterance.id,
+            "wer_norm": run.scores[i].wer_norm.rate,
+            "errors": run.scores[i].wer_norm.errors,
+            "reference": items[i].utterance.reference_text,
+            "hypothesis": run.hypotheses[i],
+        }
+        for i in order[:n]
+    ]
+
+
+def run_bench(
+    config: BenchConfig,
+    *,
+    limit: int | None = None,
+    log: Log = print,
+    factory: AdapterFactory = create_adapter,
+) -> Path:
+    items = load_items(config.gold, limit)
+    if not items:
+        raise ValueError(f"{config.gold} has no utterances")
+    log(f"{len(items)} utterances, {sum(i.duration_s for i in items) / 60:.1f} min of audio")
+    cache = ResultCache(config.cache)
+
+    runs: list[SystemRun] = []
+    skipped: list[dict[str, str]] = []
+    for sc in config.systems:
+        adapter = factory(sc.adapter, sc.name, **sc.options)
+        reason = adapter.missing()
+        if reason:
+            log(f"{sc.name}: skipped: {reason}")
+            skipped.append({"name": sc.name, "adapter": sc.adapter, "reason": reason})
+            continue
+        log(f"{sc.name}: {adapter.version()}")
+        run = transcribe_all(adapter, items, cache, log)
+        for item, hyp in zip(items, run.hypotheses, strict=True):
+            run.scores.append(score_utterance(item.utterance.reference_text, hyp))
+            run.entities.append(entity_hits(item.utterance.tags.entities, hyp))
+        runs.append(run)
+
+    out = config.out_dir / config.name
+    out.mkdir(parents=True, exist_ok=True)
+    meta = {
+        "name": config.name,
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "tuner_version": tuner.__version__,
+        "git_commit": _git_commit(),
+        "machine": {
+            "platform": platform.platform(),
+            "processor": platform.processor(),
+            "cpu_count": os.cpu_count(),
+            "python": platform.python_version(),
+        },
+        "dataset": config.dataset,
+        "reference_label": config.reference_label,
+        "notes": config.notes,
+        "gold": config.gold.as_posix(),
+        "utterances": len(items),
+        "audio_minutes": round(sum(i.duration_s for i in items) / 60, 2),
+        "limit": limit,
+        "systems": [{"name": r.name, "adapter": r.adapter, "version": r.version} for r in runs],
+        "skipped": skipped,
+    }
+    (out / "run.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    scores = summarize(runs, items, config)
+    (out / "scores.json").write_text(json.dumps(scores, indent=2) + "\n", "utf-8")
+    with (out / "utterances.jsonl").open("w", encoding="utf-8", newline="\n") as f:
+        for r in runs:
+            for i, item in enumerate(items):
+                s = r.scores[i]
+                row = {
+                    "system": r.name,
+                    "id": item.utterance.id,
+                    "duration_s": round(item.duration_s, 3),
+                    **{f"{m}_errors": getattr(s, m).errors for m in METRICS},
+                    **{f"{m}_len": getattr(s, m).ref_len for m in METRICS},
+                    "entity_hits": r.entities[i][0],
+                    "entity_total": r.entities[i][1],
+                    "latency_s": None if r.failed[i] else round(r.latencies[i], 4),
+                    "failed": r.failed[i],
+                }
+                f.write(json.dumps(row) + "\n")
+    worst = {r.name: worst_examples(r, items, config.worst_n) for r in runs}
+    (out / "worst.json").write_text(json.dumps(worst, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    return out

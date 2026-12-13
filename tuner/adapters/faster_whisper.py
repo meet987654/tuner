@@ -34,7 +34,8 @@ class FasterWhisperAdapter(ASRAdapter):
 
         return (
             f"faster-whisper {faster_whisper.__version__} model={self.model_size} "
-            f"compute={self.compute_type} beam={self.beam_size} language={self.language}"
+            f"compute={self.compute_type} beam={self.beam_size} language={self.language} "
+            f"cpu_threads={self.cpu_threads}"
         )
 
     def _load(self) -> Any:
@@ -54,7 +55,11 @@ class FasterWhisperAdapter(ASRAdapter):
         self._load()
 
     def _transcribe(self, audio_path: Path) -> str:
+        from tuner.ingest.audio import load_audio
+
+        # Pass samples, not a path: faster-whisper's own decoder needs a matching PyAV.
+        samples, _ = load_audio(audio_path)  # 16 kHz mono float32
         segments, _info = self._load().transcribe(
-            str(audio_path), language=self.language, beam_size=self.beam_size
+            samples, language=self.language, beam_size=self.beam_size
         )
         return " ".join(s.text.strip() for s in segments)

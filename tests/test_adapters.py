@@ -189,8 +189,9 @@ def test_faster_whisper_with_fake_model(wav: Path) -> None:
             self.text = text
 
     class FakeWhisper:
-        def transcribe(self, path: str, language: str, beam_size: int) -> tuple[object, None]:
+        def transcribe(self, audio: object, language: str, beam_size: int) -> tuple[object, None]:
             assert (language, beam_size) == ("hi", 5)
+            assert np.asarray(audio).shape == (48000,)
             return iter([Segment(" मुझे लोन "), Segment("चाहिए ")]), None
 
     adapter = create_adapter("faster_whisper", "w", model="tiny")
