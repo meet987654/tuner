@@ -50,6 +50,9 @@ class FasterWhisperAdapter(ASRAdapter):
             )
         return self._model
 
+    def close(self) -> None:
+        self._model = None
+
     def warm_up(self) -> None:
         """Load the model before timing, so the first file's latency excludes loading."""
         self._load()

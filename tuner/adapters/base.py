@@ -56,6 +56,10 @@ class ASRAdapter(ABC):
     def _transcribe(self, audio_path: Path) -> str:
         """Return the transcript text for one file."""
 
+    def close(self) -> None:
+        """Free any loaded model. The bench calls this before the next system loads."""
+        return None
+
     def transcribe(self, audio_path: Path) -> Transcription:
         start = time.perf_counter()
         text = self._transcribe(audio_path)

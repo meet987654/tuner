@@ -294,3 +294,35 @@ def test_cli_errors_cleanly(tmp_path: Path) -> None:
     assert result.exit_code == 1 and "error:" in result.output
     result = runner.invoke(app, ["report", str(tmp_path)])
     assert result.exit_code == 1 and "error:" in result.output
+
+
+def test_bench_releases_each_model_before_the_next(tmp_path: Path, gold: Path) -> None:
+    """One model in memory at a time: close() runs before the next system is created."""
+    events: list[str] = []
+
+    class Tracked(FakeAdapter):
+        def close(self) -> None:
+            events.append(f"close {self.name}")
+
+    def tracked(kind: str, name: str, **options: Any) -> ASRAdapter:
+        events.append(f"create {name}")
+        return Tracked(name, **options)
+
+    run_bench(make_config(tmp_path, gold), log=lambda _: None, factory=tracked)
+    assert events == [
+        "create perfect",
+        "close perfect",
+        "create sloppy",
+        "close sloppy",
+        "create keyless",
+        "close keyless",
+    ]
+
+
+def test_faster_whisper_close_drops_the_model() -> None:
+    from tuner.adapters.faster_whisper import FasterWhisperAdapter
+
+    adapter = FasterWhisperAdapter("w", model="tiny")
+    adapter._model = object()
+    adapter.close()
+    assert adapter._model is None

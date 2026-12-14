@@ -45,6 +45,9 @@ class IndicConformerAdapter(ASRAdapter):
             self._model = AutoModel.from_pretrained(self.repo_id, trust_remote_code=True)
         return self._model
 
+    def close(self) -> None:
+        self._model = None
+
     def warm_up(self) -> None:
         self._load()
 

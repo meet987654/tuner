@@ -10,6 +10,7 @@ A run folder (runs/<name>/) holds only numbers, plus the worst examples per syst
 Transcripts themselves stay in the SQLite cache under data/ (gitignored).
 """
 
+import gc
 import json
 import os
 import platform
@@ -258,13 +259,19 @@ def run_bench(
     skipped: list[dict[str, str]] = []
     for sc in config.systems:
         adapter = factory(sc.adapter, sc.name, **sc.options)
-        reason = adapter.missing()
-        if reason:
-            log(f"{sc.name}: skipped: {reason}")
-            skipped.append({"name": sc.name, "adapter": sc.adapter, "reason": reason})
-            continue
-        log(f"{sc.name}: {adapter.version()}")
-        run = transcribe_all(adapter, items, cache, log)
+        try:
+            reason = adapter.missing()
+            if reason:
+                log(f"{sc.name}: skipped: {reason}")
+                skipped.append({"name": sc.name, "adapter": sc.adapter, "reason": reason})
+                continue
+            log(f"{sc.name}: {adapter.version()}")
+            run = transcribe_all(adapter, items, cache, log)
+        finally:
+            # One model in memory at a time: free this one before the next loads.
+            adapter.close()
+            del adapter
+            gc.collect()
         for item, hyp in zip(items, run.hypotheses, strict=True):
             run.scores.append(score_utterance(item.utterance.reference_text, hyp))
             run.entities.append(entity_hits(item.utterance.tags.entities, hyp))
