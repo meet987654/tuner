@@ -32,6 +32,7 @@ from tuner.bench.config import BenchConfig
 from tuner.gold.schema import GoldUtterance
 from tuner.jsonl import read_jsonl
 from tuner.score import Interval, UtteranceScore, entity_hits, paired_bootstrap, score_utterance
+from tuner.score.script import devanagari_share, mostly_devanagari
 
 Log = Callable[[str], None]
 AdapterFactory = Callable[..., ASRAdapter]
@@ -180,6 +181,7 @@ def summarize(runs: list[SystemRun], items: list[Item], config: BenchConfig) -> 
                 "version": r.version,
                 "utterances": len(r.scores),
                 "failures": sum(r.failed),
+                "mostly_devanagari": sum(mostly_devanagari(h) for h in r.hypotheses),
                 "from_cache": r.cached,
                 **{m: _interval(boot[m].systems[r.name]) for m in METRICS},
                 "entity_accuracy": _accuracy(entity_boot.systems[r.name]) if entity_boot else None,
@@ -240,6 +242,11 @@ def worst_examples(run: SystemRun, items: list[Item], n: int) -> list[dict[str, 
         }
         for i in order[:n]
     ]
+
+
+def _share(text: str) -> float | None:
+    share = devanagari_share(text)
+    return None if share is None else round(share, 4)
 
 
 def run_bench(
@@ -317,6 +324,7 @@ def run_bench(
                     "entity_total": r.entities[i][1],
                     "latency_s": None if r.failed[i] else round(r.latencies[i], 4),
                     "failed": r.failed[i],
+                    "devanagari_share": _share(r.hypotheses[i]),
                 }
                 f.write(json.dumps(row) + "\n")
     worst = {r.name: worst_examples(r, items, config.worst_n) for r in runs}

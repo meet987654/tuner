@@ -326,3 +326,33 @@ def test_faster_whisper_close_drops_the_model() -> None:
     adapter._model = object()
     adapter.close()
     assert adapter._model is None
+
+
+def test_bench_counts_outputs_mostly_in_devanagari(tmp_path: Path, gold: Path) -> None:
+    roman = {"u0": "mujhe dhai lakh ka loan chahiye", "u1": "मेरा पिन कोड", "u2": "", "u3": "ok"}
+    config = make_config(tmp_path, gold)
+    config.systems[1].options["outputs"] = roman
+    out = run_bench(config, log=lambda _: None, factory=factory)
+
+    systems = {
+        s["name"]: s for s in json.loads((out / "scores.json").read_text("utf-8"))["systems"]
+    }
+    assert systems["perfect"]["mostly_devanagari"] == 4
+    assert systems["sloppy"]["mostly_devanagari"] == 1
+
+    rows = [json.loads(line) for line in (out / "utterances.jsonl").read_text("utf-8").splitlines()]
+    shares = {r["id"]: r["devanagari_share"] for r in rows if r["system"] == "sloppy"}
+    assert shares == {"u0": 0.0, "u1": 1.0, "u2": None, "u3": 0.0}
+
+    md = render(out, "md")
+    assert "Mostly Devanagari" in md
+    assert "| 4/4 |" in md and "| 1/4 |" in md
+
+
+def test_report_of_an_older_run_without_script_counts(tmp_path: Path, gold: Path) -> None:
+    out = run_bench(make_config(tmp_path, gold), log=lambda _: None, factory=factory)
+    scores = json.loads((out / "scores.json").read_text("utf-8"))
+    for s in scores["systems"]:
+        del s["mostly_devanagari"]
+    (out / "scores.json").write_text(json.dumps(scores), "utf-8")
+    assert "| n/a |" in render(out, "md")

@@ -52,6 +52,12 @@ def money(value: float | None) -> str:
     return "n/a (self-hosted)" if value is None else f"${value:,.2f}"
 
 
+def devanagari_count(system: dict[str, Any]) -> str:
+    """Outputs more than half in Devanagari, out of all; n/a for runs made before the count."""
+    count = system.get("mostly_devanagari")
+    return "n/a" if count is None else f"{count}/{system['utterances']}"
+
+
 def _tables(data: dict[str, Any]) -> dict[str, tuple[list[str], list[list[str]]]]:
     """Every table in the report as (header, rows), shared by both formats."""
     scores = data["scores"]
@@ -71,6 +77,7 @@ def _tables(data: dict[str, Any]) -> dict[str, tuple[list[str], list[list[str]]]
                 f"{num(lat['p50'])} / {num(lat['p95'])}",
                 money(s["cost_per_1000_min_usd"]),
                 str(s["failures"]),
+                devanagari_count(s),
             ]
         )
 
@@ -112,6 +119,7 @@ def _tables(data: dict[str, Any]) -> dict[str, tuple[list[str], list[list[str]]]
                 "Latency s/audio-min p50 / p95",
                 "Cost / 1000 min",
                 "Failures",
+                "Mostly Devanagari",
             ],
             ranked,
         ),
