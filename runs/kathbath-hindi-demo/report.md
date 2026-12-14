@@ -1,6 +1,6 @@
 # ASR benchmark: kathbath-hindi-demo
 
-- Run `kathbath-hindi-demo`, 2026-12-14T08:54:22+00:00, tuner 0.0.1 (commit b71bb02)
+- Run `kathbath-hindi-demo`, 2026-12-14T18:46:20+00:00, tuner 0.0.1 (commit 5c16b9e)
 - Data: Kathbath Hindi (AI4Bharat), valid split, 300 clips: 300 utterances, 27.54 min of audio. References: Kathbath reference transcripts, not hand-corrected.
 - Confidence intervals: paired bootstrap over utterances, 5000 resamples, seed 0, 95%.
 - Machine: Windows-11-10.0.26300-SP0, 12 CPUs. Latency is wall-clock seconds per minute of audio, one file at a time.
@@ -9,11 +9,11 @@
 
 Ranked by normalized WER. Lower is better.
 
-| # | System | WER norm % (95% CI) | WER raw % | CER norm % | Entity acc. % | Latency s/audio-min p50 / p95 | Cost / 1000 min | Failures |
-|---|---|---|---|---|---|---|---|---|
-| 1 | whisper-small | 52.7 (50.5–54.9) | 54.3 (52.1–56.5) | 20.0 (18.9–21.3) | n/a (no entities) | 59.70 / 106.39 | n/a (self-hosted) | 0 |
-| 2 | whisper-tiny | 99.0 (97.1–101.0) | 105.1 (103.6–106.7) | 92.3 (90.8–94.0) | n/a (no entities) | 27.03 / 76.57 | n/a (self-hosted) | 0 |
-| 3 | whisper-base | 99.1 (97.2–101.1) | 104.6 (103.2–106.2) | 85.5 (83.6–87.3) | n/a (no entities) | 23.05 / 168.79 | n/a (self-hosted) | 0 |
+| # | System | WER norm % (95% CI) | WER raw % | CER norm % | Entity acc. % | Latency s/audio-min p50 / p95 | Cost / 1000 min | Failures | Mostly Devanagari |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | whisper-small | 52.7 (50.5–54.9) | 54.3 (52.1–56.5) | 20.0 (18.9–21.3) | n/a (no entities) | 59.70 / 106.39 | n/a (self-hosted) | 0 | 298/300 |
+| 2 | whisper-tiny | 99.0 (97.1–101.0) | 105.1 (103.6–106.7) | 92.3 (90.8–94.0) | n/a (no entities) | 27.03 / 76.57 | n/a (self-hosted) | 0 | 0/300 |
+| 3 | whisper-base | 99.1 (97.2–101.1) | 104.6 (103.2–106.2) | 85.5 (83.6–87.3) | n/a (no entities) | 23.05 / 168.79 | n/a (self-hosted) | 0 | 23/300 |
 
 Skipped systems:
 

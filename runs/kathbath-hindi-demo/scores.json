@@ -11,7 +11,8 @@
       "version": "faster-whisper 1.2.1 model=small compute=int8 beam=5 language=hi cpu_threads=6",
       "utterances": 300,
       "failures": 0,
-      "from_cache": 0,
+      "mostly_devanagari": 298,
+      "from_cache": 300,
       "wer_norm": {
         "estimate": 0.5267702936096719,
         "low": 0.5047181279561757,
@@ -47,7 +48,8 @@
       "version": "faster-whisper 1.2.1 model=tiny compute=int8 beam=5 language=hi cpu_threads=6",
       "utterances": 300,
       "failures": 0,
-      "from_cache": 246,
+      "mostly_devanagari": 0,
+      "from_cache": 300,
       "wer_norm": {
         "estimate": 0.9896373056994818,
         "low": 0.9714107648100246,
@@ -83,7 +85,8 @@
       "version": "faster-whisper 1.2.1 model=base compute=int8 beam=5 language=hi cpu_threads=6",
       "utterances": 300,
       "failures": 0,
-      "from_cache": 0,
+      "mostly_devanagari": 23,
+      "from_cache": 300,
       "wer_norm": {
         "estimate": 0.9910765687967761,
         "low": 0.9723099552115992,
