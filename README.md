@@ -46,15 +46,17 @@ Docs: [gold format](docs/gold-format.md), [scoring](docs/scoring.md),
 First run: open Whisper models on the Kathbath Hindi demo set (300 clips, 27.5 min,
 20 speakers), laptop CPU, int8. From [`runs/kathbath-hindi-demo/`](runs/kathbath-hindi-demo/report.md):
 
-| # | System | WER norm % (95% CI) | CER norm % | Latency s/audio-min p50 / p95 |
-|---|---|---|---|---|
-| 1 | whisper-small | 52.7 (50.5–54.9) | 20.0 | 59.70 / 106.39 |
-| 2 | whisper-tiny | 99.0 (97.1–101.0) | 92.3 | 27.03 / 76.57 |
-| 3 | whisper-base | 99.1 (97.2–101.1) | 85.5 | 23.05 / 168.79 |
+| # | System | Language | WER norm % (95% CI) | CER norm % | Latency s/audio-min p50 / p95 | Outputs mostly Devanagari |
+|---|---|---|---|---|---|---|
+| 1 | whisper-small | forced `hi` | 52.7 (50.5–54.9) | 20.0 | 59.70 / 106.39 | 298/300 |
+| 2 | whisper-tiny | forced `hi` | 99.0 (97.1–101.0) | 92.3 | 27.03 / 76.57 | 0/300 |
+| 3 | whisper-base | forced `hi` | 99.1 (97.2–101.1) | 85.5 | 23.05 / 168.79 | 23/300 |
 
-whisper-small is clearly best; tiny and base are not clearly different, and their worst outputs are in
-Roman script or English. Hosted vendors (no API key) and IndicConformer (gated model) were
-not run. Limits: read speech rather than phone calls, 20 speakers, Hindi only with no
+All rows passed `language="hi"` to Whisper; none used auto-detect. whisper-small is clearly
+best. tiny and base are not clearly different, and even with Hindi forced they almost never
+write Devanagari. A Roman-script word always counts as wrong against a Devanagari
+reference, so their WER can't tell the wrong script apart from wrong words. Hosted vendors
+(no API key) and IndicConformer (gated model) were not run. Limits: read speech rather than phone calls, 20 speakers, Hindi only with no
 Hinglish and few digits (so no entity accuracy), and Kathbath reference transcripts that are
 not hand-corrected. Details in [docs/results.md](docs/results.md).
 
