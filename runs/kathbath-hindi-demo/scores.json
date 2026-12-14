@@ -1,0 +1,194 @@
+{
+  "ranking": [
+    "whisper-small",
+    "whisper-tiny",
+    "whisper-base"
+  ],
+  "systems": [
+    {
+      "name": "whisper-small",
+      "adapter": "faster_whisper",
+      "version": "faster-whisper 1.2.1 model=small compute=int8 beam=5 language=hi cpu_threads=6",
+      "utterances": 300,
+      "failures": 0,
+      "from_cache": 0,
+      "wer_norm": {
+        "estimate": 0.5267702936096719,
+        "low": 0.5047181279561757,
+        "high": 0.5493779766221291
+      },
+      "wer_raw": {
+        "estimate": 0.5426021876799079,
+        "low": 0.5207558929462387,
+        "high": 0.5645527870171666
+      },
+      "cer_norm": {
+        "estimate": 0.20045624707533927,
+        "low": 0.18888261380825802,
+        "high": 0.21349428389657388
+      },
+      "cer_raw": {
+        "estimate": 0.2033898305084746,
+        "low": 0.19225565152948834,
+        "high": 0.21613010970738505
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 59.699358201958695,
+        "p95": 106.39100339604981
+      },
+      "cost_per_1000_min_usd": null,
+      "price": null
+    },
+    {
+      "name": "whisper-tiny",
+      "adapter": "faster_whisper",
+      "version": "faster-whisper 1.2.1 model=tiny compute=int8 beam=5 language=hi cpu_threads=6",
+      "utterances": 300,
+      "failures": 0,
+      "from_cache": 246,
+      "wer_norm": {
+        "estimate": 0.9896373056994818,
+        "low": 0.9714107648100246,
+        "high": 1.0095741687513387
+      },
+      "wer_raw": {
+        "estimate": 1.0509499136442142,
+        "low": 1.0362625778529282,
+        "high": 1.0671598737083812
+      },
+      "cer_norm": {
+        "estimate": 0.9231984089845577,
+        "low": 0.9083151969441602,
+        "high": 0.9398441892338469
+      },
+      "cer_raw": {
+        "estimate": 0.9835168035412662,
+        "low": 0.9701175504526266,
+        "high": 0.999482662110355
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 27.02793910672603,
+        "p95": 76.57090490308087
+      },
+      "cost_per_1000_min_usd": null,
+      "price": null
+    },
+    {
+      "name": "whisper-base",
+      "adapter": "faster_whisper",
+      "version": "faster-whisper 1.2.1 model=base compute=int8 beam=5 language=hi cpu_threads=6",
+      "utterances": 300,
+      "failures": 0,
+      "from_cache": 0,
+      "wer_norm": {
+        "estimate": 0.9910765687967761,
+        "low": 0.9723099552115992,
+        "high": 1.010983135913459
+      },
+      "wer_raw": {
+        "estimate": 1.0463442717328728,
+        "low": 1.0316770418424794,
+        "high": 1.0615829430553076
+      },
+      "cer_norm": {
+        "estimate": 0.8547613476836687,
+        "low": 0.8360294982402015,
+        "high": 0.8732355066447692
+      },
+      "cer_raw": {
+        "estimate": 0.901275554778962,
+        "low": 0.8811112352623873,
+        "high": 0.9205704948979244
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 23.048413749062256,
+        "p95": 168.7899983609888
+      },
+      "cost_per_1000_min_usd": null,
+      "price": null
+    }
+  ],
+  "pairs": [
+    {
+      "a": "whisper-tiny",
+      "b": "whisper-base",
+      "diff": {
+        "estimate": -0.0014392630972942522,
+        "low": -0.026179765630251338,
+        "high": 0.023550757777235806
+      },
+      "a_better_share": 0.531
+    },
+    {
+      "a": "whisper-tiny",
+      "b": "whisper-small",
+      "diff": {
+        "estimate": 0.46286701208980996,
+        "low": 0.4355015894533232,
+        "high": 0.4897851974654155
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-base",
+      "b": "whisper-small",
+      "diff": {
+        "estimate": 0.4643062751871042,
+        "low": 0.4372649208899268,
+        "high": 0.4910985977773166
+      },
+      "a_better_share": 0.0
+    }
+  ],
+  "per_tag": {
+    "language_mix": {
+      "hi": {
+        "utterances": 300,
+        "wer_norm": {
+          "whisper-tiny": 0.9896373056994818,
+          "whisper-base": 0.9910765687967761,
+          "whisper-small": 0.5267702936096719
+        }
+      }
+    },
+    "audio_quality": {
+      "fair": {
+        "utterances": 43,
+        "wer_norm": {
+          "whisper-tiny": 1.0057581573896353,
+          "whisper-base": 1.0479846449136276,
+          "whisper-small": 0.5431861804222649
+        }
+      },
+      "good": {
+        "utterances": 257,
+        "wer_norm": {
+          "whisper-tiny": 0.9867930917710802,
+          "whisper-base": 0.9810362343379614,
+          "whisper-small": 0.5238740264138164
+        }
+      }
+    },
+    "labels": {
+      "(none)": {
+        "utterances": 300,
+        "wer_norm": {
+          "whisper-tiny": 0.9896373056994818,
+          "whisper-base": 0.9910765687967761,
+          "whisper-small": 0.5267702936096719
+        }
+      }
+    }
+  },
+  "bootstrap": {
+    "resamples": 5000,
+    "seed": 0,
+    "confidence": 0.95
+  }
+}
