@@ -43,12 +43,22 @@ Docs: [gold format](docs/gold-format.md), [scoring](docs/scoring.md),
 
 ## Results
 
-No benchmark numbers yet: the first run on the Kathbath Hindi demo set was interrupted
-before it finished. See [docs/results.md](docs/results.md). When the numbers exist, they
-come with these limits: read speech rather than phone calls, 20 speakers, Hindi only with
-no Hinglish and few digits, and Kathbath reference transcripts that are not hand-corrected.
+First run: open Whisper models on the Kathbath Hindi demo set (300 clips, 27.5 min,
+20 speakers), laptop CPU, int8. From [`runs/kathbath-hindi-demo/`](runs/kathbath-hindi-demo/report.md):
 
-## Status: P3 code and P5 done, P3 numbers pending
+| # | System | WER norm % (95% CI) | CER norm % | Latency s/audio-min p50 / p95 |
+|---|---|---|---|---|
+| 1 | whisper-small | 52.7 (50.5–54.9) | 20.0 | 59.70 / 106.39 |
+| 2 | whisper-tiny | 99.0 (97.1–101.0) | 92.3 | 27.03 / 76.57 |
+| 3 | whisper-base | 99.1 (97.2–101.1) | 85.5 | 23.05 / 168.79 |
+
+whisper-small is clearly best; tiny and base are not clearly different, and their worst outputs are in
+Roman script or English. Hosted vendors (no API key) and IndicConformer (gated model) were
+not run. Limits: read speech rather than phone calls, 20 speakers, Hindi only with no
+Hinglish and few digits (so no entity accuracy), and Kathbath reference transcripts that are
+not hand-corrected. Details in [docs/results.md](docs/results.md).
+
+## Status: P3 and P5 done
 
 Ingest, the gold-set format, the Indian normalizer and scorer, five adapters, `bench`,
 `report` and the shadow proxy work. `gold serve` still prints "not implemented yet";
