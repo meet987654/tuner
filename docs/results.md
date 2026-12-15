@@ -11,8 +11,8 @@ reference transcripts, not hand-corrected. 95% intervals are a paired bootstrap 
 utterances (5000 resamples, seed 0).
 
 Data: [Kathbath](https://huggingface.co/datasets/ai4bharat/Kathbath) by AI4Bharat
-([paper](https://arxiv.org/abs/2208.11761)), released under CC0 (the Hugging Face card says
-CC-BY-4.0; we credit AI4Bharat either way). Licence details in [demo-data.md](demo-data.md#licence).
+([paper](https://arxiv.org/abs/2208.11761)), credited per CC-BY-4.0 (the Hugging Face card);
+the dataset paper lists CC0. Licence details in [demo-data.md](demo-data.md#licence).
 
 | # | System | Language | WER norm % (95% CI) | WER raw % | CER norm % | Latency s/audio-min p50 / p95 | Outputs mostly Devanagari | Failures |
 |---|---|---|---|---|---|---|---|---|
@@ -43,13 +43,21 @@ What the numbers say:
   audio minute).
 - **whisper-small is clearly second**: 46.3 points lower than tiny (43.6 to 49.0) and 46.4
   lower than base (43.7 to 49.1).
-- **tiny and base score around 99% because they mostly write in a script other than
-  Devanagari**, even with Hindi forced: tiny 0 of 300 outputs and base 23 of 300 are
-  mostly Devanagari. They write Roman-script Hindi, English or Urdu script, or loop on one
-  word. A non-Devanagari word always counts as wrong against a Devanagari reference, so
+- **tiny and base score around 99% because they mostly don't write Devanagari**, even with
+  Hindi forced. Counted over all 300 outputs by dominant script
+  ([script_counts.json](../runs/kathbath-hindi-demo/script_counts.json)):
+
+  | System | Devanagari | Latin | Urdu script | Other / empty |
+  |---|---|---|---|---|
+  | whisper-medium | 299 | 1 | 0 | 0 |
+  | whisper-small | 298 | 2 | 0 | 0 |
+  | whisper-tiny | 0 | 296 | 0 | 4 |
+  | whisper-base | 23 | 186 | 90 | 1 |
+
+  tiny writes Latin script (Roman-script Hindi or English); base writes Latin or Urdu
+  script. A non-Devanagari word always counts as wrong against a Devanagari reference, so
   their WER can't tell the wrong script apart from wrong words. They are no different from
-  each other (−0.1 points, −2.6 to 2.4). medium and small write Devanagari for 299 and 298
-  of 300.
+  each other (−0.1 points, −2.6 to 2.4).
 - WER can pass 100% because repeated or invented words count as insertions.
 - Latency is wall-clock seconds per minute of audio on this laptop. It is not a server or
   GPU figure.
@@ -80,6 +88,7 @@ pip install -e ".[whisper]"
 tuner bench --config configs/bench.yaml
 tuner report runs/kathbath-hindi-demo --format md
 tuner report runs/kathbath-hindi-demo --format html
+tuner script-counts runs/kathbath-hindi-demo   # only for runs made before bench wrote it
 ```
 
 The bench loads one model at a time and frees it before loading the next. Results are cached

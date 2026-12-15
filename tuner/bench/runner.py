@@ -6,6 +6,7 @@ A run folder (runs/<name>/) holds only numbers, plus the worst examples per syst
 - scores.json      corpus metrics with paired bootstrap CIs, pairwise gaps, per-tag WER
 - utterances.jsonl per-utterance error counts and latency (no text)
 - worst.json       the worst N utterances per system, with reference and output text
+- script_counts.json per system, how many outputs are mostly Devanagari, Latin, Urdu-script...
 
 Transcripts themselves stay in the SQLite cache under data/ (gitignored).
 """
@@ -32,7 +33,7 @@ from tuner.bench.config import BenchConfig
 from tuner.gold.schema import GoldUtterance
 from tuner.jsonl import read_jsonl
 from tuner.score import Interval, UtteranceScore, entity_hits, paired_bootstrap, score_utterance
-from tuner.score.script import devanagari_share, mostly_devanagari
+from tuner.score.script import devanagari_share, mostly_devanagari, script_counts
 
 Log = Callable[[str], None]
 AdapterFactory = Callable[..., ASRAdapter]
@@ -249,6 +250,49 @@ def _share(text: str) -> float | None:
     return None if share is None else round(share, 4)
 
 
+SCRIPT_COUNTS_NOTE = (
+    "Each output is classed by the script with the most letters (Unicode ranges in "
+    "tuner/score/script.py): devanagari, latin, arabic_urdu (Arabic-script blocks, as "
+    "written for Urdu), other (any other script), empty (no letters, or a failed call)."
+)
+
+
+def write_script_counts(out: Path, hypotheses: dict[str, list[str]]) -> Path:
+    """Write script_counts.json: per system, how many outputs fall in each script class."""
+    data = {
+        "method": SCRIPT_COUNTS_NOTE,
+        "utterances": len(next(iter(hypotheses.values()), [])),
+        "systems": {name: script_counts(texts) for name, texts in hypotheses.items()},
+    }
+    path = out / "script_counts.json"
+    path.write_text(json.dumps(data, indent=2) + "\n", "utf-8")
+    return path
+
+
+def script_counts_from_cache(run_dir: Path, cache_path: Path) -> Path:
+    """Rebuild script_counts.json for an existing run from the transcription cache.
+
+    Uses the gold set, utterance limit and system versions recorded in run.json, so no
+    model is loaded. Fails if any output of the run is missing from the cache.
+    """
+    meta = json.loads((run_dir / "run.json").read_text("utf-8"))
+    items = load_items(Path(meta["gold"]), meta.get("limit"))
+    cache = ResultCache(cache_path)
+    hypotheses: dict[str, list[str]] = {}
+    for system in meta["systems"]:
+        texts = []
+        for item in items:
+            hit = cache.get(system["name"], item.audio_hash, system["version"])
+            if hit is None:
+                raise ValueError(
+                    f"{system['name']}: {item.utterance.id} is not in {cache_path}; "
+                    "re-run tuner bench instead"
+                )
+            texts.append(hit.text)
+        hypotheses[system["name"]] = texts
+    return write_script_counts(run_dir, hypotheses)
+
+
 def run_bench(
     config: BenchConfig,
     *,
@@ -329,4 +373,5 @@ def run_bench(
                 f.write(json.dumps(row) + "\n")
     worst = {r.name: worst_examples(r, items, config.worst_n) for r in runs}
     (out / "worst.json").write_text(json.dumps(worst, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    write_script_counts(out, {r.name: r.hypotheses for r in runs})
     return out

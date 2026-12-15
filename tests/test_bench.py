@@ -349,6 +349,48 @@ def test_bench_counts_outputs_mostly_in_devanagari(tmp_path: Path, gold: Path) -
     assert "| 4/4 |" in md and "| 1/4 |" in md
 
 
+def test_bench_writes_script_counts(tmp_path: Path, gold: Path) -> None:
+    config = make_config(tmp_path, gold)
+    config.systems[1].options["outputs"] = {"u0": "mujhe loan", "u1": "اُن کے", "u2": "Զրոն"}
+    config.systems[1].options["fail_on"] = ["u3"]
+    out = run_bench(config, log=lambda _: None, factory=factory)
+    data = json.loads((out / "script_counts.json").read_text("utf-8"))
+    assert data["utterances"] == 4
+    assert data["systems"]["perfect"] == {
+        "devanagari": 4,
+        "latin": 0,
+        "arabic_urdu": 0,
+        "other": 0,
+        "empty": 0,
+    }
+    assert data["systems"]["sloppy"] == {
+        "devanagari": 0,
+        "latin": 1,
+        "arabic_urdu": 1,
+        "other": 1,
+        "empty": 1,  # the failed call
+    }
+
+
+def test_cli_script_counts_rebuilds_from_cache(tmp_path: Path, gold: Path) -> None:
+    config = make_config(tmp_path, gold)
+    config.systems[1].options["outputs"] = {"u0": "mujhe loan", "u1": "اُن کے"}
+    out = run_bench(config, limit=3, log=lambda _: None, factory=factory)
+    written = (out / "script_counts.json").read_text("utf-8")
+    (out / "script_counts.json").unlink()
+
+    runner = CliRunner()
+    args = ["script-counts", str(out), "--cache", str(tmp_path / "cache.sqlite")]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert (out / "script_counts.json").read_text("utf-8") == written
+    assert json.loads(written)["utterances"] == 3  # the run's limit is respected
+
+    empty_cache = ["script-counts", str(out), "--cache", str(tmp_path / "other.sqlite")]
+    result = runner.invoke(app, empty_cache)
+    assert result.exit_code == 1 and "not in" in result.output
+
+
 def test_report_of_an_older_run_without_script_counts(tmp_path: Path, gold: Path) -> None:
     out = run_bench(make_config(tmp_path, gold), log=lambda _: None, factory=factory)
     scores = json.loads((out / "scores.json").read_text("utf-8"))

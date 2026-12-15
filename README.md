@@ -62,15 +62,16 @@ Read these numbers with care:
 - Latency was measured on a laptop CPU. It can't be compared with GPU or hosted APIs.
 
 whisper-medium is clearly best: 13.0 points lower normalized WER than whisper-small
-(95% CI 11.3 to 14.8), but about 3× slower. tiny and base score around 99% because they
-mostly write in a script other than Devanagari even with Hindi forced (0/300 and 23/300
-outputs mostly Devanagari), and every non-Devanagari word counts as wrong. Hosted vendors
-(no API key) and IndicConformer (gated model) were not run. Details in
-[docs/results.md](docs/results.md).
+(95% CI 11.3 to 14.8), but about 3× slower. tiny and base score around 99% because, even
+with Hindi forced, they mostly don't write Devanagari: tiny wrote 296 of 300 outputs in
+Latin script; base wrote 186 in Latin, 90 in Urdu script and 23 in Devanagari. Every
+non-Devanagari word counts as wrong
+([script counts](runs/kathbath-hindi-demo/script_counts.json)). Hosted vendors (no API key)
+and IndicConformer (gated model) were not run. Details in [docs/results.md](docs/results.md).
 
 Data: [Kathbath](https://huggingface.co/datasets/ai4bharat/Kathbath) by AI4Bharat
-([paper](https://arxiv.org/abs/2208.11761)), released under CC0 (the Hugging Face card says
-CC-BY-4.0; we credit AI4Bharat either way). See [docs/demo-data.md](docs/demo-data.md).
+([paper](https://arxiv.org/abs/2208.11761)), credited per CC-BY-4.0 (the Hugging Face card);
+the dataset paper lists CC0. See [docs/demo-data.md](docs/demo-data.md).
 
 ## Status: P3 and P5 done
 

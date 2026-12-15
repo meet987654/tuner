@@ -201,6 +201,29 @@ def report(
     typer.echo(f"wrote {target}")
 
 
+@app.command("script-counts")
+def script_counts_cmd(
+    run: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="Run folder from `tuner bench`.")
+    ],
+    cache: Annotated[Path, typer.Option(help="Transcription cache the run used.")] = Path(
+        "data/cache/asr_cache.sqlite"
+    ),
+) -> None:
+    """Rebuild RUN/script_counts.json from the cache: outputs per dominant script.
+
+    `tuner bench` writes this file itself; use this for runs made before it did.
+    """
+    from tuner.bench.runner import script_counts_from_cache
+
+    try:
+        path = script_counts_from_cache(run, cache)
+    except (FileNotFoundError, KeyError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    typer.echo(f"wrote {path}")
+
+
 @shadow_app.command("serve")
 def shadow_serve(
     config: Annotated[
