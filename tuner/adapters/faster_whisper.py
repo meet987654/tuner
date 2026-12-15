@@ -1,7 +1,7 @@
 """OpenAI Whisper run locally with faster-whisper (CTranslate2). CPU friendly with int8.
 
-Install: pip install "tuner-asr[whisper]". Models (tiny, base, small, medium, large-v3)
-download from the Hugging Face Hub on first use.
+Install: pip install "tuner-asr[whisper]". Models (tiny, base, small, medium, large-v3,
+large-v3-turbo) download from the Hugging Face Hub on first use.
 """
 
 from pathlib import Path

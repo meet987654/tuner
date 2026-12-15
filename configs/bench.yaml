@@ -33,6 +33,9 @@ systems:
   - name: whisper-medium
     adapter: faster_whisper
     options: {model: medium, language: hi, compute_type: int8, beam_size: 5, cpu_threads: 6}
+  - name: whisper-large-v3-turbo
+    adapter: faster_whisper
+    options: {model: large-v3-turbo, language: hi, compute_type: int8, beam_size: 5, cpu_threads: 6}
   - name: deepgram-nova-3
     adapter: deepgram
     options: {model: nova-3, language: hi}
