@@ -21,3 +21,6 @@ dist/
 # Environments
 .venv/
 venv/
+
+# Logs
+*.log

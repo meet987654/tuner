@@ -1,8 +1,8 @@
 {
   "name": "kathbath-hindi-demo",
-  "created_at": "2026-12-14T18:46:20+00:00",
+  "created_at": "2026-12-15T19:07:13+00:00",
   "tuner_version": "0.0.1",
-  "git_commit": "5c16b9e",
+  "git_commit": "b808359",
   "machine": {
     "platform": "Windows-11-10.0.26300-SP0",
     "processor": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
@@ -36,6 +36,11 @@
       "name": "whisper-small",
       "adapter": "faster_whisper",
       "version": "faster-whisper 1.2.1 model=small compute=int8 beam=5 language=hi cpu_threads=6"
+    },
+    {
+      "name": "whisper-medium",
+      "adapter": "faster_whisper",
+      "version": "faster-whisper 1.2.1 model=medium compute=int8 beam=5 language=hi cpu_threads=6"
     }
   ],
   "skipped": [

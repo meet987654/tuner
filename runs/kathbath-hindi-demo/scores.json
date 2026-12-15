@@ -1,10 +1,48 @@
 {
   "ranking": [
+    "whisper-medium",
     "whisper-small",
     "whisper-tiny",
     "whisper-base"
   ],
   "systems": [
+    {
+      "name": "whisper-medium",
+      "adapter": "faster_whisper",
+      "version": "faster-whisper 1.2.1 model=medium compute=int8 beam=5 language=hi cpu_threads=6",
+      "utterances": 300,
+      "failures": 0,
+      "mostly_devanagari": 299,
+      "from_cache": 183,
+      "wer_norm": {
+        "estimate": 0.3963730569948187,
+        "low": 0.3768011551930417,
+        "high": 0.4160097421283638
+      },
+      "wer_raw": {
+        "estimate": 0.4571099597006333,
+        "low": 0.438130876486815,
+        "high": 0.4760559079650088
+      },
+      "cer_norm": {
+        "estimate": 0.1502690687880206,
+        "low": 0.13990404711874305,
+        "high": 0.16097738892608515
+      },
+      "cer_raw": {
+        "estimate": 0.16611334381734522,
+        "low": 0.1556904542393421,
+        "high": 0.17716679209827607
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 190.70607235579658,
+        "p95": 298.8414033617548
+      },
+      "cost_per_1000_min_usd": null,
+      "price": null
+    },
     {
       "name": "whisper-small",
       "adapter": "faster_whisper",
@@ -139,12 +177,42 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-tiny",
+      "b": "whisper-medium",
+      "diff": {
+        "estimate": 0.5932642487046631,
+        "low": 0.5679503283662275,
+        "high": 0.6185017537557067
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "whisper-base",
       "b": "whisper-small",
       "diff": {
         "estimate": 0.4643062751871042,
         "low": 0.4372649208899268,
         "high": 0.4910985977773166
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-base",
+      "b": "whisper-medium",
+      "diff": {
+        "estimate": 0.5947035118019575,
+        "low": 0.5683386297999464,
+        "high": 0.6203259563756417
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-small",
+      "b": "whisper-medium",
+      "diff": {
+        "estimate": 0.1303972366148532,
+        "low": 0.11319667530394298,
+        "high": 0.14818156338440722
       },
       "a_better_share": 0.0
     }
@@ -156,7 +224,8 @@
         "wer_norm": {
           "whisper-tiny": 0.9896373056994818,
           "whisper-base": 0.9910765687967761,
-          "whisper-small": 0.5267702936096719
+          "whisper-small": 0.5267702936096719,
+          "whisper-medium": 0.3963730569948187
         }
       }
     },
@@ -166,7 +235,8 @@
         "wer_norm": {
           "whisper-tiny": 1.0057581573896353,
           "whisper-base": 1.0479846449136276,
-          "whisper-small": 0.5431861804222649
+          "whisper-small": 0.5431861804222649,
+          "whisper-medium": 0.43186180422264875
         }
       },
       "good": {
@@ -174,7 +244,8 @@
         "wer_norm": {
           "whisper-tiny": 0.9867930917710802,
           "whisper-base": 0.9810362343379614,
-          "whisper-small": 0.5238740264138164
+          "whisper-small": 0.5238740264138164,
+          "whisper-medium": 0.390111750761937
         }
       }
     },
@@ -184,7 +255,8 @@
         "wer_norm": {
           "whisper-tiny": 0.9896373056994818,
           "whisper-base": 0.9910765687967761,
-          "whisper-small": 0.5267702936096719
+          "whisper-small": 0.5267702936096719,
+          "whisper-medium": 0.3963730569948187
         }
       }
     }
