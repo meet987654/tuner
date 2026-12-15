@@ -43,22 +43,34 @@ Docs: [gold format](docs/gold-format.md), [scoring](docs/scoring.md),
 
 ## Results
 
-First run: open Whisper models on the Kathbath Hindi demo set (300 clips, 27.5 min,
-20 speakers), laptop CPU, int8. From [`runs/kathbath-hindi-demo/`](runs/kathbath-hindi-demo/report.md):
+Open Whisper models on the Kathbath Hindi demo set (300 clips, 27.5 min, 20 speakers),
+laptop CPU, int8. From [`runs/kathbath-hindi-demo/`](runs/kathbath-hindi-demo/report.md):
 
 | # | System | Language | WER norm % (95% CI) | CER norm % | Latency s/audio-min p50 / p95 | Outputs mostly Devanagari |
 |---|---|---|---|---|---|---|
-| 1 | whisper-small | forced `hi` | 52.7 (50.5–54.9) | 20.0 | 59.70 / 106.39 | 298/300 |
-| 2 | whisper-tiny | forced `hi` | 99.0 (97.1–101.0) | 92.3 | 27.03 / 76.57 | 0/300 |
-| 3 | whisper-base | forced `hi` | 99.1 (97.2–101.1) | 85.5 | 23.05 / 168.79 | 23/300 |
+| 1 | whisper-medium | forced `hi` | 39.6 (37.7–41.6) | 15.0 | 190.71 / 298.84 | 299/300 |
+| 2 | whisper-small | forced `hi` | 52.7 (50.5–54.9) | 20.0 | 59.70 / 106.39 | 298/300 |
+| 3 | whisper-tiny | forced `hi` | 99.0 (97.1–101.0) | 92.3 | 27.03 / 76.57 | 0/300 |
+| 4 | whisper-base | forced `hi` | 99.1 (97.2–101.1) | 85.5 | 23.05 / 168.79 | 23/300 |
 
-All rows passed `language="hi"` to Whisper; none used auto-detect. whisper-small is clearly
-best. tiny and base are not clearly different, and even with Hindi forced they almost never
-write Devanagari. A Roman-script word always counts as wrong against a Devanagari
-reference, so their WER can't tell the wrong script apart from wrong words. Hosted vendors
-(no API key) and IndicConformer (gated model) were not run. Limits: read speech rather than phone calls, 20 speakers, Hindi only with no
-Hinglish and few digits (so no entity accuracy), and Kathbath reference transcripts that are
-not hand-corrected. Details in [docs/results.md](docs/results.md).
+Read these numbers with care:
+
+- Kathbath Hindi is read speech, not phone calls: 300 clips from 20 speakers.
+- The references are Kathbath's own transcripts, not hand-corrected.
+- There are no digits and no Hinglish, so entity accuracy is not measured.
+- Every row forced the language to `hi`; none used auto-detect.
+- Latency was measured on a laptop CPU. It can't be compared with GPU or hosted APIs.
+
+whisper-medium is clearly best: 13.0 points lower normalized WER than whisper-small
+(95% CI 11.3 to 14.8), but about 3× slower. tiny and base score around 99% because they
+mostly write in a script other than Devanagari even with Hindi forced (0/300 and 23/300
+outputs mostly Devanagari), and every non-Devanagari word counts as wrong. Hosted vendors
+(no API key) and IndicConformer (gated model) were not run. Details in
+[docs/results.md](docs/results.md).
+
+Data: [Kathbath](https://huggingface.co/datasets/ai4bharat/Kathbath) by AI4Bharat
+([paper](https://arxiv.org/abs/2208.11761)), released under CC0 (the Hugging Face card says
+CC-BY-4.0; we credit AI4Bharat either way). See [docs/demo-data.md](docs/demo-data.md).
 
 ## Status: P3 and P5 done
 
