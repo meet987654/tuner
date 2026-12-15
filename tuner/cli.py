@@ -153,11 +153,19 @@ def bench(
     limit: Annotated[
         int | None, typer.Option(min=1, help="Only the first N utterances (for a quick try).")
     ] = None,
+    system: Annotated[
+        list[str] | None,
+        typer.Option("--system", "-s", help="Only this system from the config; repeatable."),
+    ] = None,
+    out_dir: Annotated[
+        Path | None,
+        typer.Option(help="Write the run folder here instead of the config's out_dir."),
+    ] = None,
 ) -> None:
     """Run every configured system on the gold set and score it.
 
     Systems whose API key or package is missing are skipped with a reason. Results are
-    cached by (system, audio hash), so re-running only transcribes what is new.
+    cached by (system, audio hash, condition), so re-running only transcribes what is new.
     """
     from pydantic import ValidationError
 
@@ -166,7 +174,7 @@ def bench(
 
     try:
         cfg = load_config(config)
-        out = run_bench(cfg, limit=limit, log=typer.echo)
+        out = run_bench(cfg, limit=limit, log=typer.echo, systems=system, out_dir=out_dir)
     except (FileNotFoundError, ValueError, ValidationError) as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(1) from e

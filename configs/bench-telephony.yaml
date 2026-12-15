@@ -1,0 +1,33 @@
+# The Kathbath Hindi demo set through a simulated phone line: each clip is resampled to
+# 8 kHz mono and back to 16 kHz before transcription, so nothing above 4 kHz reaches the
+# model. Results go to their own folder so the clean run stays untouched.
+# Run:   tuner bench --config configs/bench-telephony.yaml
+# Then:  tuner report runs/kathbath-hindi-telephony --format html
+#
+# Band-limited copies are made once under data/cache/telephony/ (gitignored). Cached
+# transcripts are keyed by audio hash plus condition, so they never mix with clean ones.
+
+name: kathbath-hindi-telephony
+gold: data/demo/gold/gold.jsonl
+out_dir: runs
+cache: data/cache/asr_cache.sqlite
+condition: telephony
+dataset: "Kathbath Hindi (AI4Bharat), valid split, 300 clips, band-limited to 8 kHz"
+reference_label: "Kathbath reference transcripts, not hand-corrected"
+resamples: 5000
+seed: 0
+worst_n: 20
+notes:
+  - "Simulated phone line: 8 kHz band limit only. No telephony codec (G.711, AMR), packet loss or line noise."
+  - "Read speech, not real calls: speakers read sentences in a quiet room."
+  - "20 speakers, Hindi only: no Hinglish code-switching, few digits or entities."
+  - "References are Kathbath's own transcripts, not hand-corrected for this benchmark."
+  - "Open models ran on a laptop CPU (int8); hosted latency would differ."
+
+systems:
+  - name: whisper-small
+    adapter: faster_whisper
+    options: {model: small, language: hi, compute_type: int8, beam_size: 5, cpu_threads: 6}
+  - name: whisper-medium
+    adapter: faster_whisper
+    options: {model: medium, language: hi, compute_type: int8, beam_size: 5, cpu_threads: 6}

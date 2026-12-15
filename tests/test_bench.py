@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 from typing import Any, ClassVar
 
+import numpy as np
 import pytest
+import soundfile as sf
 import yaml
 from pydantic import ValidationError
 from typer.testing import CliRunner
@@ -12,9 +14,9 @@ from typer.testing import CliRunner
 from tests import audio_gen
 from tuner.adapters import AdapterError, ASRAdapter, create_adapter
 from tuner.adapters.base import Price, Transcription
-from tuner.bench.cache import ResultCache, audio_sha256
+from tuner.bench.cache import ResultCache, audio_sha256, cache_key
 from tuner.bench.config import BenchConfig, load_config
-from tuner.bench.runner import run_bench
+from tuner.bench.runner import Item, run_bench, telephony_audio
 from tuner.cli import app
 from tuner.gold.schema import Entity, EntityType, GoldUtterance, Tags
 from tuner.jsonl import write_jsonl
@@ -220,9 +222,13 @@ def test_config_validation(tmp_path: Path, gold: Path) -> None:
     assert config.resamples == 5000 and config.worst_n == 20
 
 
-def test_shipped_config_is_valid() -> None:
-    config = load_config(Path(__file__).parents[1] / "configs" / "bench.yaml")
+@pytest.mark.parametrize(
+    ("file", "condition"), [("bench.yaml", "clean"), ("bench-telephony.yaml", "telephony")]
+)
+def test_shipped_configs_are_valid(file: str, condition: str) -> None:
+    config = load_config(Path(__file__).parents[1] / "configs" / file)
     assert config.reference_label == "Kathbath reference transcripts, not hand-corrected"
+    assert config.condition == condition
     for system in config.systems:
         create_adapter(system.adapter, system.name, **system.options)
 
@@ -389,6 +395,99 @@ def test_cli_script_counts_rebuilds_from_cache(tmp_path: Path, gold: Path) -> No
     empty_cache = ["script-counts", str(out), "--cache", str(tmp_path / "other.sqlite")]
     result = runner.invoke(app, empty_cache)
     assert result.exit_code == 1 and "not in" in result.output
+
+
+def _high_band_share(samples: np.ndarray, sr: int, cutoff: float = 4000.0) -> float:
+    # Hann window: without it, the clip's hard edges leak energy into every bin.
+    spectrum = np.abs(np.fft.rfft(samples * np.hanning(len(samples)))) ** 2
+    freqs = np.fft.rfftfreq(len(samples), 1 / sr)
+    return float(spectrum[freqs > cutoff].sum() / spectrum.sum())
+
+
+def test_telephony_audio_has_no_content_above_4khz(tmp_path: Path) -> None:
+    rng = np.random.default_rng(0)
+    noise = (rng.standard_normal(3 * 16000) * 0.1).astype(np.float32)  # energy at every frequency
+    wav = audio_gen.write(tmp_path / "noise.wav", noise, 16000)
+    assert _high_band_share(sf.read(wav, dtype="float32")[0], 16000) > 0.4  # before: ~half
+    item = Item(None, wav, 3.0, audio_sha256(wav))  # type: ignore[arg-type]
+
+    path = telephony_audio(item, tmp_path / "work")
+    samples, sr = sf.read(path, dtype="float32")
+    assert sr == 16000 and len(samples) == len(noise)
+    assert _high_band_share(samples, sr) < 1e-9  # below -90 dB
+    assert telephony_audio(item, tmp_path / "work") == path  # made once, then reused
+
+
+def test_telephony_condition_has_its_own_cache_keys(tmp_path: Path, gold: Path) -> None:
+    seen: list[Path] = []
+
+    class Recording(FakeAdapter):
+        def _transcribe(self, audio_path: Path) -> str:
+            seen.append(audio_path)
+            return super()._transcribe(audio_path)
+
+    def recording(kind: str, name: str, **options: Any) -> ASRAdapter:
+        return Recording(name, **options)
+
+    clean = make_config(tmp_path, gold)
+    phone = make_config(tmp_path, gold, condition="telephony", name="phone")
+    run_bench(clean, log=lambda _: None, factory=recording)
+    assert all(p.parent.name == "audio" for p in seen)  # clean: the gold files themselves
+    seen.clear()
+
+    out = run_bench(phone, log=lambda _: None, factory=recording)
+    assert len(seen) == 8  # a clean cache hit is not reused for telephony
+    assert all(p.parent == tmp_path / "telephony" for p in seen)
+    assert json.loads((out / "run.json").read_text("utf-8"))["condition"] == "telephony"
+    assert "Audio condition: telephony" in render(out, "md")
+    seen.clear()
+
+    run_bench(phone, log=lambda _: None, factory=recording)
+    run_bench(clean, log=lambda _: None, factory=recording)
+    assert seen == []  # both conditions now come from the cache, side by side
+    assert "Audio condition" not in render(tmp_path / "runs" / "t", "md")
+    assert cache_key("abc") == "abc" and cache_key("abc", "telephony") == "abc:telephony"
+
+
+def test_bench_system_filter_and_out_dir(tmp_path: Path, gold: Path) -> None:
+    config = make_config(tmp_path, gold)
+    out = run_bench(
+        config,
+        log=lambda _: None,
+        factory=factory,
+        systems=["sloppy"],
+        out_dir=tmp_path / "try",
+    )
+    assert out == tmp_path / "try" / "t"
+    assert not (tmp_path / "runs").exists()
+    run = json.loads((out / "run.json").read_text("utf-8"))
+    assert [s["name"] for s in run["systems"]] == ["sloppy"] and run["skipped"] == []
+    with pytest.raises(ValueError, match="not in the config: nope"):
+        run_bench(config, log=lambda _: None, factory=factory, systems=["nope"])
+
+
+def test_cli_bench_system_and_out_dir(tmp_path: Path, gold: Path) -> None:
+    config = tmp_path / "bench.yaml"
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "name": "cli",
+                "gold": str(gold),
+                "cache": str(tmp_path / "cache.sqlite"),
+                "resamples": 100,
+                "systems": [
+                    {"name": "dg", "adapter": "deepgram"},
+                    {"name": "sv", "adapter": "sarvam"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    args = ["bench", "-c", str(config), "--system", "sv", "--out-dir", str(tmp_path / "o")]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    run = json.loads((tmp_path / "o" / "cli" / "run.json").read_text("utf-8"))
+    assert [s["name"] for s in run["skipped"]] == ["sv"]
 
 
 def test_report_of_an_older_run_without_script_counts(tmp_path: Path, gold: Path) -> None:

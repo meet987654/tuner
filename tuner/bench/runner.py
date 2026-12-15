@@ -28,9 +28,10 @@ import soundfile as sf
 
 import tuner
 from tuner.adapters import AdapterError, ASRAdapter, create_adapter
-from tuner.bench.cache import ResultCache, audio_sha256
+from tuner.bench.cache import ResultCache, audio_sha256, cache_key
 from tuner.bench.config import BenchConfig
 from tuner.gold.schema import GoldUtterance
+from tuner.ingest.audio import TARGET_SR, load_audio, simulate_telephony
 from tuner.jsonl import read_jsonl
 from tuner.score import Interval, UtteranceScore, entity_hits, paired_bootstrap, score_utterance
 from tuner.score.script import devanagari_share, mostly_devanagari, script_counts
@@ -46,6 +47,10 @@ class Item:
     audio: Path
     duration_s: float
     audio_hash: str
+    key: str = ""  # cache key: audio hash plus condition
+
+    def __post_init__(self) -> None:
+        self.key = self.key or self.audio_hash
 
 
 @dataclass
@@ -73,19 +78,46 @@ def _git_commit() -> str | None:
     return out.stdout.strip() or None
 
 
-def load_items(gold_path: Path, limit: int | None = None) -> list[Item]:
+def load_items(gold_path: Path, limit: int | None = None, condition: str = "clean") -> list[Item]:
     utterances = read_jsonl(gold_path, GoldUtterance)
     if limit is not None:
         utterances = utterances[:limit]
     items = []
     for u in utterances:
         audio = (gold_path.parent / u.audio_path).resolve()
-        items.append(Item(u, audio, sf.info(audio).duration, audio_sha256(audio)))
+        digest = audio_sha256(audio)
+        items.append(Item(u, audio, sf.info(audio).duration, digest, cache_key(digest, condition)))
     return items
 
 
+def telephony_audio(item: Item, work_dir: Path) -> Path:
+    """The clip band-limited to 8 kHz (stored at 16 kHz), made once and kept in work_dir.
+
+    Written as float wav, so 16-bit rounding adds no noise above 4 kHz.
+    """
+    path = work_dir / f"{item.audio_hash}.wav"
+    if not path.is_file():
+        samples, _ = load_audio(item.audio)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(path, simulate_telephony(samples), TARGET_SR, subtype="FLOAT")
+    return path
+
+
+def audio_source(condition: str, work_dir: Path) -> Callable[[Item], Path]:
+    """Which file to send to the model for an item under this condition."""
+    if condition == "clean":
+        return lambda item: item.audio
+    if condition == "telephony":
+        return lambda item: telephony_audio(item, work_dir / "telephony")
+    raise ValueError(f"unknown condition: {condition}")
+
+
 def transcribe_all(
-    adapter: ASRAdapter, items: list[Item], cache: ResultCache, log: Log
+    adapter: ASRAdapter,
+    items: list[Item],
+    cache: ResultCache,
+    log: Log,
+    audio_for: Callable[[Item], Path] = lambda item: item.audio,
 ) -> SystemRun:
     version = adapter.version()
     price = adapter.price
@@ -103,7 +135,7 @@ def transcribe_all(
     )
     warmed = False
     for i, item in enumerate(items, start=1):
-        hit = cache.get(adapter.name, item.audio_hash, version)
+        hit = cache.get(adapter.name, item.key, version)
         failed = False
         if hit is not None:
             result, run.cached = hit, run.cached + 1
@@ -112,8 +144,8 @@ def transcribe_all(
                 adapter.warm_up()
             warmed = True
             try:
-                result = adapter.transcribe(item.audio)
-                cache.put(adapter.name, item.audio_hash, version, result)
+                result = adapter.transcribe(audio_for(item))
+                cache.put(adapter.name, item.key, version, result)
             except AdapterError as e:
                 log(f"  {adapter.name}: {item.utterance.id}: {e}")
                 result, failed = None, True
@@ -276,13 +308,13 @@ def script_counts_from_cache(run_dir: Path, cache_path: Path) -> Path:
     model is loaded. Fails if any output of the run is missing from the cache.
     """
     meta = json.loads((run_dir / "run.json").read_text("utf-8"))
-    items = load_items(Path(meta["gold"]), meta.get("limit"))
+    items = load_items(Path(meta["gold"]), meta.get("limit"), meta.get("condition", "clean"))
     cache = ResultCache(cache_path)
     hypotheses: dict[str, list[str]] = {}
     for system in meta["systems"]:
         texts = []
         for item in items:
-            hit = cache.get(system["name"], item.audio_hash, system["version"])
+            hit = cache.get(system["name"], item.key, system["version"])
             if hit is None:
                 raise ValueError(
                     f"{system['name']}: {item.utterance.id} is not in {cache_path}; "
@@ -299,16 +331,32 @@ def run_bench(
     limit: int | None = None,
     log: Log = print,
     factory: AdapterFactory = create_adapter,
+    systems: list[str] | None = None,
+    out_dir: Path | None = None,
 ) -> Path:
-    items = load_items(config.gold, limit)
+    """Run the configured systems (or only those named in `systems`) and write the run folder.
+
+    `out_dir` overrides the config's, e.g. to keep a quick --limit try away from runs/.
+    """
+    selected = config.systems
+    if systems:
+        unknown = sorted(set(systems) - {s.name for s in config.systems})
+        if unknown:
+            raise ValueError(f"not in the config: {', '.join(unknown)}")
+        selected = [s for s in config.systems if s.name in systems]
+    items = load_items(config.gold, limit, config.condition)
     if not items:
         raise ValueError(f"{config.gold} has no utterances")
-    log(f"{len(items)} utterances, {sum(i.duration_s for i in items) / 60:.1f} min of audio")
+    log(
+        f"{len(items)} utterances, {sum(i.duration_s for i in items) / 60:.1f} min of audio, "
+        f"condition: {config.condition}"
+    )
     cache = ResultCache(config.cache)
+    audio_for = audio_source(config.condition, config.cache.parent)
 
     runs: list[SystemRun] = []
     skipped: list[dict[str, str]] = []
-    for sc in config.systems:
+    for sc in selected:
         adapter = factory(sc.adapter, sc.name, **sc.options)
         try:
             reason = adapter.missing()
@@ -317,7 +365,7 @@ def run_bench(
                 skipped.append({"name": sc.name, "adapter": sc.adapter, "reason": reason})
                 continue
             log(f"{sc.name}: {adapter.version()}")
-            run = transcribe_all(adapter, items, cache, log)
+            run = transcribe_all(adapter, items, cache, log, audio_for)
         finally:
             # One model in memory at a time: free this one before the next loads.
             adapter.close()
@@ -328,7 +376,7 @@ def run_bench(
             run.entities.append(entity_hits(item.utterance.tags.entities, hyp))
         runs.append(run)
 
-    out = config.out_dir / config.name
+    out = (out_dir or config.out_dir) / config.name
     out.mkdir(parents=True, exist_ok=True)
     meta = {
         "name": config.name,
@@ -345,6 +393,7 @@ def run_bench(
         "reference_label": config.reference_label,
         "notes": config.notes,
         "gold": config.gold.as_posix(),
+        "condition": config.condition,
         "utterances": len(items),
         "audio_minutes": round(sum(i.duration_s for i in items) / 60, 2),
         "limit": limit,

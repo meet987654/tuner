@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tuner.bench.config import CONDITION_LABELS
+
 FORMATS = ("md", "html")
 
 
@@ -151,6 +153,8 @@ def _about(run: dict[str, Any], scores: dict[str, Any]) -> list[str]:
         f"Machine: {machine.get('platform', '?')}, {machine.get('cpu_count', '?')} CPUs. "
         "Latency is wall-clock seconds per minute of audio, one file at a time.",
     ]
+    if run.get("condition", "clean") != "clean":
+        lines.append(f"Audio condition: {CONDITION_LABELS.get(run['condition'], run['condition'])}")
     return lines
 
 

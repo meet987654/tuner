@@ -1,10 +1,19 @@
 """Bench configuration, read from YAML. See configs/bench.yaml for an example."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+Condition = Literal["clean", "telephony"]
+CONDITION_LABELS: dict[str, str] = {
+    "clean": "clean (audio as in the gold set)",
+    "telephony": (
+        "telephony: each clip resampled to 8 kHz mono and back to 16 kHz before "
+        "transcription, so nothing above 4 kHz reaches the model (no codec or line noise)"
+    ),
+}
 
 
 class SystemConfig(BaseModel):
@@ -28,6 +37,9 @@ class BenchConfig(BaseModel):
     resamples: int = Field(default=5000, ge=100)
     seed: int = 0
     worst_n: int = Field(default=20, ge=0)
+    condition: Condition = Field(
+        default="clean", description='"telephony" band-limits each clip to 8 kHz first.'
+    )
     systems: list[SystemConfig]
 
     @field_validator("systems")

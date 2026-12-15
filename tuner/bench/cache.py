@@ -35,6 +35,14 @@ def audio_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def cache_key(audio_hash: str, condition: str = "clean") -> str:
+    """The cache's audio key: the file hash, plus the condition when the audio was altered.
+
+    Clean keys are the bare hash, so caches written before conditions existed still hit.
+    """
+    return audio_hash if condition == "clean" else f"{audio_hash}:{condition}"
+
+
 class ResultCache:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
