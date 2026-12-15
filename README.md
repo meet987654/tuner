@@ -32,6 +32,9 @@ tuner gold init data/ --sample 300 --stratify lang,quality
 tuner bench --config configs/bench.yaml
 tuner report runs/kathbath-hindi-demo --format html   # or --format md
 
+# Same clips through a simulated phone line (8 kHz band limit), in its own run folder
+tuner bench --config configs/bench-telephony.yaml --system whisper-small
+
 # Shadow-route: callers get the primary result, the candidate runs in the background
 tuner shadow serve --config configs/shadow.yaml
 tuner shadow report --db data/shadow/shadow.sqlite
