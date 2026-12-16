@@ -68,7 +68,7 @@ Read these numbers with care:
 - Every row forced the language to `hi`; none used auto-detect.
 - Latency was measured on a laptop CPU. It can't be compared with GPU or hosted APIs.
 
-Turbo is the most accurate but the slowest on CPU int8 (full-size encoder): 8.0 points lower
+Turbo is the most accurate but the slowest on CPU int8 (turbo keeps large-v3's encoder and cuts the decoder from 32 to 4 layers, per the [openai/whisper-large-v3-turbo model card](https://huggingface.co/openai/whisper-large-v3-turbo); on CPU the encoder dominates): 8.0 points lower
 normalized WER than whisper-medium (95% CI 6.5 to 9.5). Medium is 13.0 points lower than
 whisper-small (11.3 to 14.8), but about 3× slower. Every pairwise gap is clear except tiny vs
 base: no clear difference (−0.1 points, −2.6 to 2.4). tiny and base score around 99% because, even

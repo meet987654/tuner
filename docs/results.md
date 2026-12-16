@@ -40,7 +40,7 @@ What the numbers say:
 
 - **whisper-large-v3-turbo is clearly best**: 8.0 points lower normalized WER than
   whisper-medium (95% CI 6.5 to 9.5) and 21.1 lower than whisper-small (19.4 to 22.8).
-- **Turbo is the most accurate but the slowest on CPU int8 (full-size encoder)**: p50 218.97
+- **Turbo is the most accurate but the slowest on CPU int8** (turbo keeps large-v3's encoder and cuts the decoder from 32 to 4 layers, per the [openai/whisper-large-v3-turbo model card](https://huggingface.co/openai/whisper-large-v3-turbo); on CPU the encoder dominates): p50 218.97
   s per audio minute, against 190.71 for medium and 59.70 for small.
 - **whisper-medium is clearly second**: 13.0 points lower than whisper-small (11.3 to
   14.8), 59.3 lower than tiny (56.8 to 61.9) and 59.5 lower than base (56.8 to 62.0). It is
