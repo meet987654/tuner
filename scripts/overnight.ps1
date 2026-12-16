@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
-    Overnight benchmark: large-v3-turbo on the clean demo set, then small and medium on
-    the telephony condition. Each step resumes from the transcription cache; a failed step
-    is logged and the next one still runs.
+    Overnight benchmark steps. a-c (done 2026-12-16): large-v3-turbo on the clean demo set,
+    then small and medium on the telephony condition. d: IndicConformer on the clean set.
+    Each step resumes from the transcription cache; a failed step is logged and the next
+    one still runs. Steps a and d run the same config, which now includes IndicConformer.
 
 .DESCRIPTION
     Steps, in order:
@@ -11,6 +12,10 @@
       b  whisper-small on runs/kathbath-hindi-telephony (configs/bench-telephony.yaml)
       c  whisper-medium on runs/kathbath-hindi-telephony (small comes back from the cache,
          so the folder ends with both)
+      d  indicconformer-ctc and indicconformer-rnnt on runs/kathbath-hindi-demo
+         (configs/bench.yaml; the five Whisper models come back from the cache, so the
+         folder ends with all seven systems). Needs pip install -e ".[indic]" and Hugging
+         Face access to the gated model.
     After each step the HTML and Markdown reports are rendered.
 
     Logs: logs/overnight-<step>.log (git-ignored), with start and end time, exit code and
@@ -24,7 +29,7 @@
     runs are not overwritten.
 
 .PARAMETER Steps
-    Which steps to run, e.g. -Steps a,c. Default: a, b, c.
+    Which steps to run, e.g. -Steps a,c. Default: d (a-c are done).
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\overnight.ps1
@@ -34,7 +39,7 @@
 param(
     [int]$Limit = 0,
     [string]$OutDir = "runs",
-    [string[]]$Steps = @("a", "b", "c")
+    [string[]]$Steps = @("d")
 )
 
 $ErrorActionPreference = "Continue"
@@ -69,6 +74,8 @@ $plan = [ordered]@{
            Run = "kathbath-hindi-telephony"; Systems = @("whisper-small") }
     c = @{ Label = "whisper-medium, telephony"; Config = "configs\bench-telephony.yaml";
            Run = "kathbath-hindi-telephony"; Systems = @() }
+    d = @{ Label = "IndicConformer ctc + rnnt, clean"; Config = "configs\bench.yaml";
+           Run = "kathbath-hindi-demo"; Systems = @() }
 }
 
 function Write-Log([string]$Path, [string]$Text) {
@@ -89,7 +96,7 @@ function Get-ClipsDone([string]$Path) {
 $summary = @()
 foreach ($step in $Steps) {
     if (-not $plan.Contains($step)) {
-        Write-Host "unknown step '$step' (use a, b or c); skipping"
+        Write-Host "unknown step '$step' (use a, b, c or d); skipping"
         continue
     }
     $s = $plan[$step]

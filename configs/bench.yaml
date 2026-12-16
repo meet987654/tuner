@@ -18,7 +18,7 @@ notes:
   - "Read speech, not phone calls: clean studio-like audio, no telephony codecs."
   - "20 speakers, Hindi only: no Hinglish code-switching, few digits or entities."
   - "References are Kathbath's own transcripts, not hand-corrected for this benchmark."
-  - "Open models ran on a laptop CPU (int8); hosted latency would differ."
+  - "Open models ran on a laptop CPU (Whisper int8, IndicConformer fp32 ONNX); hosted latency would differ."
 
 systems:
   - name: whisper-tiny
@@ -36,6 +36,14 @@ systems:
   - name: whisper-large-v3-turbo
     adapter: faster_whisper
     options: {model: large-v3-turbo, language: hi, compute_type: int8, beam_size: 5, cpu_threads: 6}
+  # Gated on Hugging Face: accept the model's conditions and log in (HF_TOKEN). Loads with
+  # trust_remote_code (ONNX graphs run by onnxruntime). Needs pip install -e ".[indic]".
+  - name: indicconformer-ctc
+    adapter: indicconformer
+    options: {language: hi, decoding: ctc}
+  - name: indicconformer-rnnt
+    adapter: indicconformer
+    options: {language: hi, decoding: rnnt}
   - name: deepgram-nova-3
     adapter: deepgram
     options: {model: nova-3, language: hi}
