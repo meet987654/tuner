@@ -35,6 +35,9 @@ tuner report runs/kathbath-hindi-demo --format html   # or --format md
 # Same clips through a simulated phone line (8 kHz band limit), in its own run folder
 tuner bench --config configs/bench-telephony.yaml --system whisper-small
 
+# Paired WER change between two runs of the same clips, with a 95% CI
+tuner compare runs/kathbath-hindi-demo runs/kathbath-hindi-telephony
+
 # Shadow-route: callers get the primary result, the candidate runs in the background
 tuner shadow serve --config configs/shadow.yaml
 tuner shadow report --db data/shadow/shadow.sqlite
@@ -51,10 +54,11 @@ laptop CPU, int8. From [`runs/kathbath-hindi-demo/`](runs/kathbath-hindi-demo/re
 
 | # | System | Language | WER norm % (95% CI) | CER norm % | Latency s/audio-min p50 / p95 | Outputs mostly Devanagari |
 |---|---|---|---|---|---|---|
-| 1 | whisper-medium | forced `hi` | 39.6 (37.7–41.6) | 15.0 | 190.71 / 298.84 | 299/300 |
-| 2 | whisper-small | forced `hi` | 52.7 (50.5–54.9) | 20.0 | 59.70 / 106.39 | 298/300 |
-| 3 | whisper-tiny | forced `hi` | 99.0 (97.1–101.0) | 92.3 | 27.03 / 76.57 | 0/300 |
-| 4 | whisper-base | forced `hi` | 99.1 (97.2–101.1) | 85.5 | 23.05 / 168.79 | 23/300 |
+| 1 | whisper-large-v3-turbo | forced `hi` | 31.6 (29.6–33.7) | 10.5 | 218.97 / 336.90 | 299/300 |
+| 2 | whisper-medium | forced `hi` | 39.6 (37.7–41.6) | 15.0 | 190.71 / 298.84 | 299/300 |
+| 3 | whisper-small | forced `hi` | 52.7 (50.5–54.9) | 20.0 | 59.70 / 106.39 | 298/300 |
+| 4 | whisper-tiny | forced `hi` | 99.0 (97.1–101.0) | 92.3 | 27.03 / 76.57 | 0/300 |
+| 5 | whisper-base | forced `hi` | 99.1 (97.2–101.1) | 85.5 | 23.05 / 168.79 | 23/300 |
 
 Read these numbers with care:
 
@@ -64,13 +68,28 @@ Read these numbers with care:
 - Every row forced the language to `hi`; none used auto-detect.
 - Latency was measured on a laptop CPU. It can't be compared with GPU or hosted APIs.
 
-whisper-medium is clearly best: 13.0 points lower normalized WER than whisper-small
-(95% CI 11.3 to 14.8), but about 3× slower. tiny and base score around 99% because, even
+Turbo is the most accurate but the slowest on CPU int8 (full-size encoder): 8.0 points lower
+normalized WER than whisper-medium (95% CI 6.5 to 9.5). Medium is 13.0 points lower than
+whisper-small (11.3 to 14.8), but about 3× slower. Every pairwise gap is clear except tiny vs
+base: no clear difference (−0.1 points, −2.6 to 2.4). tiny and base score around 99% because, even
 with Hindi forced, they mostly don't write Devanagari: tiny wrote 296 of 300 outputs in
 Latin script; base wrote 186 in Latin, 90 in Urdu script and 23 in Devanagari. Every
 non-Devanagari word counts as wrong
 ([script counts](runs/kathbath-hindi-demo/script_counts.json)). Hosted vendors (no API key)
 and IndicConformer (gated model) were not run. Details in [docs/results.md](docs/results.md).
+
+### Telephony (simulated)
+
+The same 300 clips resampled to 8 kHz and back, so nothing above 4 kHz reaches the model.
+From [`runs/kathbath-hindi-telephony/`](runs/kathbath-hindi-telephony/compare_vs_clean.md),
+`tuner compare` (clips matched by id, paired bootstrap over clips, 5000 resamples, seed 0):
+
+| System | Clean WER norm % | Telephony WER norm % | Change, points | 95% CI of paired difference | Excludes 0 |
+|---|---|---|---|---|---|
+| whisper-small | 52.7 | 54.5 | +1.8 | +0.5 to +3.0 | yes |
+| whisper-medium | 39.6 | 40.9 | +1.3 | +0.2 to +2.4 | yes |
+
+An 8 kHz band limit alone raised WER by 1.3–1.8 points (small and medium; paired 95% CIs exclude 0). This simulation has no codec compression, packet loss or line noise, so real phone calls are likely worse.
 
 Data: [Kathbath](https://huggingface.co/datasets/ai4bharat/Kathbath) by AI4Bharat
 ([paper](https://arxiv.org/abs/2208.11761)), credited per CC-BY-4.0 (the Hugging Face card);
