@@ -1,0 +1,60 @@
+{
+  "metric": "wer_norm",
+  "run_a": "runs/kathbath-hindi-demo",
+  "run_b": "runs/kathbath-hindi-telephony",
+  "method": "Clips matched by id. Paired bootstrap over clips (5000 resamples, seed 0, 95%): each resample draws the same clips for both runs. change = B - A in percentage points; b_worse_share = share of resamples where B's corpus WER is higher.",
+  "resamples": 5000,
+  "seed": 0,
+  "systems": [
+    {
+      "system": "whisper-small",
+      "clips": 300,
+      "failed_a": 0,
+      "failed_b": 0,
+      "a": {
+        "rate": 0.5267702936096719,
+        "low": 0.5047181279561757,
+        "high": 0.5493779766221291
+      },
+      "b": {
+        "rate": 0.5446171560161197,
+        "low": 0.5237674687246541,
+        "high": 0.5647505197221668
+      },
+      "change": {
+        "diff": 0.01784686240644784,
+        "low": 0.005207957660126989,
+        "high": 0.029563893285916125
+      },
+      "b_worse_share": 0.9956
+    },
+    {
+      "system": "whisper-medium",
+      "clips": 300,
+      "failed_a": 0,
+      "failed_b": 0,
+      "a": {
+        "rate": 0.3963730569948187,
+        "low": 0.3768011551930417,
+        "high": 0.4160097421283638
+      },
+      "b": {
+        "rate": 0.40932642487046633,
+        "low": 0.3896471505389545,
+        "high": 0.42960482995242905
+      },
+      "change": {
+        "diff": 0.012953367875647659,
+        "low": 0.00202954438391466,
+        "high": 0.02414114262915078
+      },
+      "b_worse_share": 0.9882
+    }
+  ],
+  "only_in_a": [
+    "whisper-base",
+    "whisper-large-v3-turbo",
+    "whisper-tiny"
+  ],
+  "only_in_b": []
+}
