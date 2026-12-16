@@ -1,5 +1,6 @@
 {
   "ranking": [
+    "whisper-large-v3-turbo",
     "whisper-medium",
     "whisper-small",
     "whisper-tiny",
@@ -7,13 +8,50 @@
   ],
   "systems": [
     {
+      "name": "whisper-large-v3-turbo",
+      "adapter": "faster_whisper",
+      "version": "faster-whisper 1.2.1 model=large-v3-turbo compute=int8 beam=5 language=hi cpu_threads=6",
+      "utterances": 300,
+      "failures": 0,
+      "mostly_devanagari": 299,
+      "from_cache": 5,
+      "wer_norm": {
+        "estimate": 0.3160621761658031,
+        "low": 0.29580659906073103,
+        "high": 0.33653867221735323
+      },
+      "wer_raw": {
+        "estimate": 0.3347725964306275,
+        "low": 0.31445813469319045,
+        "high": 0.3551633570247308
+      },
+      "cer_norm": {
+        "estimate": 0.10470285446888161,
+        "low": 0.09710439544043925,
+        "high": 0.11259252748531015
+      },
+      "cer_raw": {
+        "estimate": 0.10909196808200827,
+        "low": 0.10123204016149258,
+        "high": 0.11735079916480173
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 218.96795307603037,
+        "p95": 336.8976492024496
+      },
+      "cost_per_1000_min_usd": null,
+      "price": null
+    },
+    {
       "name": "whisper-medium",
       "adapter": "faster_whisper",
       "version": "faster-whisper 1.2.1 model=medium compute=int8 beam=5 language=hi cpu_threads=6",
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 299,
-      "from_cache": 183,
+      "from_cache": 300,
       "wer_norm": {
         "estimate": 0.3963730569948187,
         "low": 0.3768011551930417,
@@ -187,6 +225,16 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-tiny",
+      "b": "whisper-large-v3-turbo",
+      "diff": {
+        "estimate": 0.6735751295336787,
+        "low": 0.6479234072556939,
+        "high": 0.6994226759477712
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "whisper-base",
       "b": "whisper-small",
       "diff": {
@@ -207,12 +255,42 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-base",
+      "b": "whisper-large-v3-turbo",
+      "diff": {
+        "estimate": 0.675014392630973,
+        "low": 0.6486699707219384,
+        "high": 0.7007200528237205
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "whisper-small",
       "b": "whisper-medium",
       "diff": {
         "estimate": 0.1303972366148532,
         "low": 0.11319667530394298,
         "high": 0.14818156338440722
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-small",
+      "b": "whisper-large-v3-turbo",
+      "diff": {
+        "estimate": 0.21070811744386875,
+        "low": 0.1939492985599774,
+        "high": 0.22768262386689758
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-medium",
+      "b": "whisper-large-v3-turbo",
+      "diff": {
+        "estimate": 0.08031088082901555,
+        "low": 0.0645618895661593,
+        "high": 0.09523843576332133
       },
       "a_better_share": 0.0
     }
@@ -225,7 +303,8 @@
           "whisper-tiny": 0.9896373056994818,
           "whisper-base": 0.9910765687967761,
           "whisper-small": 0.5267702936096719,
-          "whisper-medium": 0.3963730569948187
+          "whisper-medium": 0.3963730569948187,
+          "whisper-large-v3-turbo": 0.3160621761658031
         }
       }
     },
@@ -236,7 +315,8 @@
           "whisper-tiny": 1.0057581573896353,
           "whisper-base": 1.0479846449136276,
           "whisper-small": 0.5431861804222649,
-          "whisper-medium": 0.43186180422264875
+          "whisper-medium": 0.43186180422264875,
+          "whisper-large-v3-turbo": 0.3781190019193858
         }
       },
       "good": {
@@ -245,7 +325,8 @@
           "whisper-tiny": 0.9867930917710802,
           "whisper-base": 0.9810362343379614,
           "whisper-small": 0.5238740264138164,
-          "whisper-medium": 0.390111750761937
+          "whisper-medium": 0.390111750761937,
+          "whisper-large-v3-turbo": 0.3051134439552997
         }
       }
     },
@@ -256,7 +337,8 @@
           "whisper-tiny": 0.9896373056994818,
           "whisper-base": 0.9910765687967761,
           "whisper-small": 0.5267702936096719,
-          "whisper-medium": 0.3963730569948187
+          "whisper-medium": 0.3963730569948187,
+          "whisper-large-v3-turbo": 0.3160621761658031
         }
       }
     }

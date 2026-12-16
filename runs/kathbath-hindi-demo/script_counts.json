@@ -29,6 +29,13 @@
       "arabic_urdu": 0,
       "other": 0,
       "empty": 0
+    },
+    "whisper-large-v3-turbo": {
+      "devanagari": 299,
+      "latin": 1,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
     }
   }
 }
