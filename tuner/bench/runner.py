@@ -66,6 +66,7 @@ class SystemRun:
     cached: int = 0
     scores: list[UtteranceScore] = field(default_factory=list)
     entities: list[tuple[int, int]] = field(default_factory=list)
+    revision: str | None = None
 
 
 def _git_commit() -> str | None:
@@ -120,6 +121,7 @@ def transcribe_all(
     audio_for: Callable[[Item], Path] = lambda item: item.audio,
 ) -> SystemRun:
     version = adapter.version()
+    revision = adapter.revision()
     price = adapter.price
     run = SystemRun(
         adapter.name,
@@ -132,6 +134,7 @@ def transcribe_all(
             "source": price.source,
             "checked": price.checked,
         },
+        revision=revision,
     )
     warmed = False
     for i, item in enumerate(items, start=1):
@@ -397,7 +400,11 @@ def run_bench(
         "utterances": len(items),
         "audio_minutes": round(sum(i.duration_s for i in items) / 60, 2),
         "limit": limit,
-        "systems": [{"name": r.name, "adapter": r.adapter, "version": r.version} for r in runs],
+        "systems": [
+            {"name": r.name, "adapter": r.adapter, "version": r.version}
+            | ({"revision": r.revision} if r.revision else {})
+            for r in runs
+        ],
         "skipped": skipped,
     }
     (out / "run.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", "utf-8")

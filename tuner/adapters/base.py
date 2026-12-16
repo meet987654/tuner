@@ -52,6 +52,14 @@ class ASRAdapter(ABC):
     def version(self) -> str:
         """Model and version string recorded in every report."""
 
+    def revision(self) -> str | None:
+        """Exact model revision (e.g. a repository commit), if the adapter pins one.
+
+        Recorded in run.json. Adapters that return one also put it in `version()`, so
+        cached results from another revision never count as hits.
+        """
+        return None
+
     @abstractmethod
     def _transcribe(self, audio_path: Path) -> str:
         """Return the transcript text for one file."""
