@@ -232,6 +232,44 @@ def script_counts_cmd(
     typer.echo(f"wrote {path}")
 
 
+@app.command()
+def compare(
+    run_a: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="Baseline run folder (A).")
+    ],
+    run_b: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="Run folder to compare (B).")
+    ],
+    system: Annotated[
+        list[str] | None,
+        typer.Option("--system", "-s", help="Only this system; repeat for more. Default: all."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out", "-o", help="JSON output (default: RUN_B/compare_vs_<RUN_A name>.json)."
+        ),
+    ] = None,
+) -> None:
+    """Paired comparison of two runs on the same clips: WER change B - A with a 95% CI.
+
+    Clips are matched by id; differing clip sets or reference lengths are an error.
+    Writes the JSON and a Markdown table next to it (.md), and prints the table.
+    """
+    from tuner.report.compare import compare_runs, render_markdown, write_comparison
+
+    try:
+        result = compare_runs(run_a, run_b, system)
+    except (FileNotFoundError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    target = out or run_b / f"compare_vs_{run_a.name}.json"
+    json_path, md_path = write_comparison(result, target)
+    typer.echo(render_markdown(result))
+    typer.echo(f"wrote {json_path}")
+    typer.echo(f"wrote {md_path}")
+
+
 @shadow_app.command("serve")
 def shadow_serve(
     config: Annotated[
