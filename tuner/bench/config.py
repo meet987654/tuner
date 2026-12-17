@@ -7,6 +7,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Condition = Literal["clean", "telephony"]
+GoldProfile = Literal["any", "hinglish-numbers"]
 CONDITION_LABELS: dict[str, str] = {
     "clean": "clean (audio as in the gold set)",
     "telephony": (
@@ -39,6 +40,10 @@ class BenchConfig(BaseModel):
     worst_n: int = Field(default=20, ge=0)
     condition: Condition = Field(
         default="clean", description='"telephony" band-limits each clip to 8 kHz first.'
+    )
+    gold_profile: GoldProfile = Field(
+        default="any",
+        description='"hinglish-numbers" checks the gold set first (tuner/gold/hinglish.py).',
     )
     systems: list[SystemConfig]
 

@@ -47,6 +47,53 @@ Docs: [gold format](docs/gold-format.md), [scoring](docs/scoring.md),
 [adapters](docs/adapters.md), [shadow routing](docs/shadow.md),
 [demo data](docs/demo-data.md), [results](docs/results.md).
 
+## Hinglish and numbers test set
+
+The public demo set is read Hindi with few digits. Real calls are code-mixed and full of
+amounts, dates and phone numbers, so Tuner has a profile for a small set of exactly that.
+No such set ships with the repo: you build it from your own (consented, redacted) calls,
+and it stays under `data/`, which git ignores.
+
+Layout, the same as any gold set ([gold format](docs/gold-format.md)):
+
+```text
+data/hinglish/gold/
+  gold.jsonl        one utterance per line
+  audio/*.wav       the clips, 2-20 s each
+```
+
+One line (made-up example, shown over several lines):
+
+```json
+{"id": "h0007", "audio_path": "audio/h0007.wav",
+ "reference_text": "मुझे 2.5 lakh का loan 15 March तक चाहिए",
+ "tags": {"language_mix": "hi-en", "audio_quality": "fair",
+          "entities": [{"type": "amount", "text": "2.5 lakh", "value": "250000"},
+                       {"type": "date", "text": "15 March", "value": null}],
+          "labels": []},
+ "status": "corrected"}
+```
+
+Write each word in the script the speaker used: Hindi words in Devanagari, English words
+in Roman script. `configs/bench-hinglish.yaml` sets `gold_profile: hinglish-numbers`, and
+`tuner bench` then checks the set before any system runs:
+
+- every utterance is `corrected` (a person checked text and tags);
+- `language_mix` is `hi-en`, `hi` or `en`, and at least one utterance is `hi-en`;
+- every utterance has an `amount`, `date`, `phone`, `pin` or `id` entity;
+- `amount`, `phone` and `pin` entities have a digits-only `value` (`"250000"` for
+  "dhai lakh"), so every spoken or written form of the number scores the same.
+
+If any rule fails, the run stops and lists each problem by utterance id. Then:
+
+```bash
+tuner bench --config configs/bench-hinglish.yaml
+tuner report runs/hinglish-numbers --format html
+```
+
+A set of 100-200 utterances is enough to see entity errors, but CIs will be wide. Read
+entity accuracy (one figure over all entity types for now) before WER.
+
 ## Results
 
 Open Whisper models on the Kathbath Hindi demo set (300 clips, 27.5 min, 20 speakers),

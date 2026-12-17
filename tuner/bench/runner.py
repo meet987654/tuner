@@ -30,6 +30,8 @@ import tuner
 from tuner.adapters import AdapterError, ASRAdapter, create_adapter
 from tuner.bench.cache import ResultCache, audio_sha256, cache_key
 from tuner.bench.config import BenchConfig
+from tuner.gold.hinglish import PROFILE as HINGLISH_PROFILE
+from tuner.gold.hinglish import check_hinglish_numbers
 from tuner.gold.schema import GoldUtterance
 from tuner.ingest.audio import TARGET_SR, load_audio, simulate_telephony
 from tuner.jsonl import read_jsonl
@@ -350,6 +352,8 @@ def run_bench(
     items = load_items(config.gold, limit, config.condition)
     if not items:
         raise ValueError(f"{config.gold} has no utterances")
+    if config.gold_profile == HINGLISH_PROFILE:
+        log(check_hinglish_numbers([i.utterance for i in items]).line())
     log(
         f"{len(items)} utterances, {sum(i.duration_s for i in items) / 60:.1f} min of audio, "
         f"condition: {config.condition}"
@@ -397,6 +401,7 @@ def run_bench(
         "notes": config.notes,
         "gold": config.gold.as_posix(),
         "condition": config.condition,
+        "gold_profile": config.gold_profile,
         "utterances": len(items),
         "audio_minutes": round(sum(i.duration_s for i in items) / 60, 2),
         "limit": limit,
