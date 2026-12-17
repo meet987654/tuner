@@ -36,6 +36,20 @@
       "arabic_urdu": 0,
       "other": 0,
       "empty": 0
+    },
+    "indicconformer-ctc": {
+      "devanagari": 300,
+      "latin": 0,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
+    },
+    "indicconformer-rnnt": {
+      "devanagari": 300,
+      "latin": 0,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
     }
   }
 }
