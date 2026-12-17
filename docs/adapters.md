@@ -18,7 +18,11 @@ Notes:
 
 - Sarvam lists Saarika under deprecated models and recommends `saaras:v4` with
   `mode="transcribe"` for transcription. Set `model: "saarika:v2.5"` in the config to
-  benchmark Saarika instead. The REST endpoint takes clips up to 30 s.
+  benchmark Saarika instead. `mode` is sent for Saaras models only; for Saaras it must be
+  one of `transcribe`, `translate`, `verbatim`, `translit` or `codemix` (use `codemix` to
+  try Sarvam's Hinglish output). Setting `mode` on a Saarika model is a config error.
+- The Sarvam REST endpoint is for clips under 30 s. A longer clip fails before upload and
+  is counted as a failure for that utterance.
 - Google Chirp 3 `recognize` takes audio under one minute.
 - IndicConformer loads with `trust_remote_code=True`, which runs code from its model
   repository. Review it before use.

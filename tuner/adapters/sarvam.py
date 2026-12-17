@@ -1,8 +1,10 @@
-"""Sarvam AI speech-to-text REST API. Key: SARVAM_API_KEY.
+"""Sarvam AI speech-to-text REST API (Saaras and Saarika). Key: SARVAM_API_KEY.
 
-Docs: https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api
-Saarika is listed under deprecated models; Sarvam recommends `saaras:v4` with
-mode "transcribe". The REST endpoint takes audio up to 30 seconds.
+Docs: https://docs.sarvam.ai/api-reference-docs/speech-to-text/transcribe
+Sarvam recommends `saaras:v4` with mode "transcribe"; Saarika is listed as deprecated but
+can still be configured (`model: "saarika:v2.5"`). The `mode` field applies to Saaras
+models only, so it is not sent for Saarika. The REST endpoint is for clips under 30
+seconds; longer clips fail here before any upload (gold utterances are 2-20 s).
 
 No price is set: the units on https://www.sarvam.ai/api-pricing were unclear when this
 was written (2026-12-13). Set one in the bench config once checked.
@@ -12,11 +14,16 @@ import os
 from pathlib import Path
 from typing import Any
 
+import soundfile as sf
+
 from tuner.adapters.base import AdapterError, ASRAdapter
 from tuner.adapters.http import Request, Transport, check, multipart, urllib_transport
 
 ENV_KEY = "SARVAM_API_KEY"
 URL = "https://api.sarvam.ai/speech-to-text"
+MAX_SECONDS = 30.0
+# Valid `mode` values for Saaras models (from the API reference, checked 2026-12-17).
+SAARAS_MODES = frozenset({"transcribe", "translate", "verbatim", "translit", "codemix"})
 
 
 class SarvamAdapter(ASRAdapter):
@@ -25,20 +32,37 @@ class SarvamAdapter(ASRAdapter):
     def __init__(self, name: str, transport: Transport | None = None, **options: Any) -> None:
         super().__init__(name, **options)
         self.model = str(options.get("model", "saaras:v4"))
-        self.mode = str(options.get("mode", "transcribe"))
         self.language = str(options.get("language", "hi-IN"))
         self.transport = transport or urllib_transport
+        self.mode: str | None = None
+        if self.model.startswith("saaras"):
+            self.mode = str(options.get("mode", "transcribe"))
+            if self.mode not in SAARAS_MODES:
+                raise ValueError(
+                    f"sarvam: unknown mode {self.mode!r}; choose from {sorted(SAARAS_MODES)}"
+                )
+        elif "mode" in options:
+            raise ValueError(f"sarvam: mode applies to saaras models only, not {self.model}")
 
     def missing(self) -> str | None:
         return None if os.environ.get(ENV_KEY) else f"no API key (set {ENV_KEY})"
 
     def version(self) -> str:
-        return f"sarvam {self.model} mode={self.mode} language={self.language}"
+        mode = f" mode={self.mode}" if self.mode else ""
+        return f"sarvam {self.model}{mode} language={self.language}"
 
     def _transcribe(self, audio_path: Path) -> str:
+        duration = sf.info(audio_path).duration
+        if duration >= MAX_SECONDS:
+            raise AdapterError(
+                f"sarvam: {audio_path.name} is {duration:.1f} s; the REST API takes clips "
+                f"under {MAX_SECONDS:.0f} s"
+            )
+        fields = {"model": self.model, "language_code": self.language}
+        if self.mode:
+            fields["mode"] = self.mode
         body, content_type = multipart(
-            {"model": self.model, "mode": self.mode, "language_code": self.language},
-            {"file": (audio_path.name, audio_path.read_bytes(), "audio/wav")},
+            fields, {"file": (audio_path.name, audio_path.read_bytes(), "audio/wav")}
         )
         request = Request(
             "POST",

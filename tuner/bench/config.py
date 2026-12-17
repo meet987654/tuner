@@ -6,12 +6,18 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-Condition = Literal["clean", "telephony"]
+Condition = Literal["clean", "telephony", "telephony-g711"]
+GoldProfile = Literal["any", "hinglish-numbers"]
 CONDITION_LABELS: dict[str, str] = {
     "clean": "clean (audio as in the gold set)",
     "telephony": (
         "telephony: each clip resampled to 8 kHz mono and back to 16 kHz before "
         "transcription, so nothing above 4 kHz reaches the model (no codec or line noise)"
+    ),
+    "telephony-g711": (
+        "telephony with G.711 mu-law: each clip resampled to 8 kHz mono, encoded and decoded "
+        "with the G.711 mu-law codec (8 bits a sample), then resampled back to 16 kHz "
+        "(no packet loss or line noise)"
     ),
 }
 
@@ -38,7 +44,13 @@ class BenchConfig(BaseModel):
     seed: int = 0
     worst_n: int = Field(default=20, ge=0)
     condition: Condition = Field(
-        default="clean", description='"telephony" band-limits each clip to 8 kHz first.'
+        default="clean",
+        description='"telephony" band-limits each clip to 8 kHz first; "telephony-g711" '
+        "also passes it through the G.711 mu-law codec.",
+    )
+    gold_profile: GoldProfile = Field(
+        default="any",
+        description='"hinglish-numbers" checks the gold set first (tuner/gold/hinglish.py).',
     )
     systems: list[SystemConfig]
 

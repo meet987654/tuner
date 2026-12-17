@@ -30,6 +30,8 @@ import tuner
 from tuner.adapters import AdapterError, ASRAdapter, create_adapter
 from tuner.bench.cache import ResultCache, audio_sha256, cache_key
 from tuner.bench.config import BenchConfig
+from tuner.gold.hinglish import PROFILE as HINGLISH_PROFILE
+from tuner.gold.hinglish import check_hinglish_numbers
 from tuner.gold.schema import GoldUtterance
 from tuner.ingest.audio import TARGET_SR, load_audio, simulate_telephony
 from tuner.jsonl import read_jsonl
@@ -91,16 +93,17 @@ def load_items(gold_path: Path, limit: int | None = None, condition: str = "clea
     return items
 
 
-def telephony_audio(item: Item, work_dir: Path) -> Path:
+def telephony_audio(item: Item, work_dir: Path, codec: str | None = None) -> Path:
     """The clip band-limited to 8 kHz (stored at 16 kHz), made once and kept in work_dir.
 
-    Written as float wav, so 16-bit rounding adds no noise above 4 kHz.
+    With a codec (e.g. "g711-mulaw"), the 8 kHz signal also goes through it. Written as
+    float wav, so 16-bit rounding adds no noise above 4 kHz.
     """
     path = work_dir / f"{item.audio_hash}.wav"
     if not path.is_file():
         samples, _ = load_audio(item.audio)
         path.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(path, simulate_telephony(samples), TARGET_SR, subtype="FLOAT")
+        sf.write(path, simulate_telephony(samples, codec=codec), TARGET_SR, subtype="FLOAT")
     return path
 
 
@@ -110,6 +113,8 @@ def audio_source(condition: str, work_dir: Path) -> Callable[[Item], Path]:
         return lambda item: item.audio
     if condition == "telephony":
         return lambda item: telephony_audio(item, work_dir / "telephony")
+    if condition == "telephony-g711":
+        return lambda item: telephony_audio(item, work_dir / "telephony-g711", "g711-mulaw")
     raise ValueError(f"unknown condition: {condition}")
 
 
@@ -350,6 +355,8 @@ def run_bench(
     items = load_items(config.gold, limit, config.condition)
     if not items:
         raise ValueError(f"{config.gold} has no utterances")
+    if config.gold_profile == HINGLISH_PROFILE:
+        log(check_hinglish_numbers([i.utterance for i in items]).line())
     log(
         f"{len(items)} utterances, {sum(i.duration_s for i in items) / 60:.1f} min of audio, "
         f"condition: {config.condition}"
@@ -397,6 +404,7 @@ def run_bench(
         "notes": config.notes,
         "gold": config.gold.as_posix(),
         "condition": config.condition,
+        "gold_profile": config.gold_profile,
         "utterances": len(items),
         "audio_minutes": round(sum(i.duration_s for i in items) / 60, 2),
         "limit": limit,

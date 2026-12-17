@@ -1,0 +1,49 @@
+# A small Hinglish-and-numbers test set: code-mixed Hindi-English utterances, each with
+# at least one amount, date, phone number, PIN code or ID. No such set ships with Tuner:
+# build your own (see "Hinglish and numbers test set" in README.md) under
+# data/hinglish/gold/ (gitignored), then
+# Run:   tuner bench --config configs/bench-hinglish.yaml
+# Then:  tuner report runs/hinglish-numbers --format html
+#
+# gold_profile checks the set before any system runs: every utterance corrected, tagged
+# hi-en/hi/en, with a number-like entity, and amounts/phones/PINs with a digits-only value.
+# Entity accuracy is the headline number for this set.
+
+name: hinglish-numbers
+gold: data/hinglish/gold/gold.jsonl
+gold_profile: hinglish-numbers
+out_dir: runs
+cache: data/cache/asr_cache.sqlite
+dataset: "Hinglish and numbers test set (your own utterances)"
+reference_label: "hand-corrected references, mixed Devanagari and Roman script"
+resamples: 5000
+seed: 0
+worst_n: 20
+notes:
+  - "Small set: CIs will be wide. Read entity accuracy (all types pooled), not just WER."
+  - "References mix scripts (e.g. 'मुझे loan चाहिए'); WER counts a correct word in the other script as an error unless the lexicon maps it."
+
+systems:
+  - name: whisper-small
+    adapter: faster_whisper
+    options: {model: small, language: hi, compute_type: int8, beam_size: 5, cpu_threads: 6}
+  - name: whisper-large-v3-turbo
+    adapter: faster_whisper
+    options: {model: large-v3-turbo, language: hi, compute_type: int8, beam_size: 5, cpu_threads: 6}
+  # Gated on Hugging Face; see configs/bench.yaml. Writes Devanagari only.
+  - name: indicconformer-ctc
+    adapter: indicconformer
+    options: {language: hi, decoding: ctc}
+  - name: sarvam-saaras-v4
+    adapter: sarvam
+    options: {model: "saaras:v4", mode: transcribe, language: hi-IN}
+  # Sarvam's code-mixed output mode. Check its output script against your references.
+  - name: sarvam-saaras-v4-codemix
+    adapter: sarvam
+    options: {model: "saaras:v4", mode: codemix, language: hi-IN}
+  - name: deepgram-nova-3
+    adapter: deepgram
+    options: {model: nova-3, language: hi}
+  - name: google-chirp-3
+    adapter: google
+    options: {model: chirp_3, language: hi-IN, location: us}

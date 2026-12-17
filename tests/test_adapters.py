@@ -118,6 +118,52 @@ def test_sarvam_request_and_parse(wav: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert b'name="mode"\r\n\r\ntranscribe' in req.body
     assert b'name="language_code"\r\n\r\nhi-IN' in req.body
     assert wav.read_bytes() in req.body
+    assert adapter.version() == "sarvam saaras:v4 mode=transcribe language=hi-IN"
+
+
+def test_sarvam_saarika_sends_no_mode(wav: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SARVAM_API_KEY", "sv-test")
+    transport = FakeTransport("sarvam_speech_to_text.json")
+    adapter = create_adapter("sarvam", "s", transport=transport, model="saarika:v2.5")
+    assert adapter.transcribe(wav).text == EXPECTED
+    (req,) = transport.requests
+    assert b'name="model"\r\n\r\nsaarika:v2.5' in req.body
+    assert b'name="mode"' not in req.body
+    assert adapter.version() == "sarvam saarika:v2.5 language=hi-IN"
+
+
+def test_sarvam_codemix_mode_is_sent(wav: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SARVAM_API_KEY", "sv-test")
+    transport = FakeTransport("sarvam_speech_to_text.json")
+    adapter = create_adapter("sarvam", "s", transport=transport, mode="codemix")
+    adapter.transcribe(wav)
+    assert b'name="mode"\r\n\r\ncodemix' in transport.requests[0].body
+    assert "mode=codemix" in adapter.version()  # a different mode never reuses the cache
+
+
+def test_sarvam_rejects_bad_mode_options() -> None:
+    with pytest.raises(ValueError, match="unknown mode"):
+        create_adapter("sarvam", "s", mode="shout")
+    with pytest.raises(ValueError, match="saaras models only"):
+        create_adapter("sarvam", "s", model="saarika:v2.5", mode="transcribe")
+
+
+def test_sarvam_long_clip_fails_before_upload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SARVAM_API_KEY", "sv-test")
+    long_wav = audio_gen.write(tmp_path / "long.wav", audio_gen.tone(31.0, 8000), 8000)
+    transport = FakeTransport("sarvam_speech_to_text.json")
+    adapter = create_adapter("sarvam", "s", transport=transport)
+    with pytest.raises(AdapterError, match="under 30 s"):
+        adapter.transcribe(long_wav)
+    assert transport.requests == []
+
+
+def test_sarvam_key_comes_from_env_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
+    adapter = create_adapter("sarvam", "s", api_key="should-be-ignored")
+    assert adapter.missing() == "no API key (set SARVAM_API_KEY)"
 
 
 # --- shared error handling ---------------------------------------------------------
