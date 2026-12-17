@@ -35,6 +35,9 @@ tuner report runs/kathbath-hindi-demo --format html   # or --format md
 # Same clips through a simulated phone line (8 kHz band limit), in its own run folder
 tuner bench --config configs/bench-telephony.yaml --system whisper-small
 
+# Same again with the G.711 mu-law codec on the 8 kHz line (config only; not yet run)
+tuner bench --config configs/bench-telephony-g711.yaml --system whisper-small
+
 # Paired WER change between two runs of the same clips, with a 95% CI
 tuner compare runs/kathbath-hindi-demo runs/kathbath-hindi-telephony
 
