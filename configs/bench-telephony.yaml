@@ -22,7 +22,7 @@ notes:
   - "Read speech, not real calls: speakers read sentences in a quiet room."
   - "20 speakers, Hindi only: no Hinglish code-switching, few digits or entities."
   - "References are Kathbath's own transcripts, not hand-corrected for this benchmark."
-  - "Open models ran on a laptop CPU (Whisper int8, IndicConformer fp32 ONNX); hosted latency would differ."
+  - "Open models ran on a laptop CPU, one file at a time. Whisper: faster-whisper int8. IndicConformer: indic-conformer-600m-multilingual pinned to commit 2a77d30, loaded by the repository's own code (transformers trust_remote_code); TorchScript feature preprocessor, ONNX encoder and CTC/RNNT decoders run by onnxruntime on CPU. Hosted latency would differ."
 
 systems:
   - name: whisper-small
