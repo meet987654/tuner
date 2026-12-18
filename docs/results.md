@@ -110,8 +110,8 @@ seed 0), each resample drawing the same clips for both runs.
 
 An 8 kHz band limit alone raised Whisper's WER by 1.3–1.8 points (small and medium; paired
 95% CIs exclude 0). IndicConformer showed no clear change (−0.1 points for both decoders;
-the CIs include 0). This simulation has no codec compression, packet loss or line noise, so
-real phone calls are likely worse.
+the CIs include 0). This run has the band limit only; the G.711 mu-law codec is added in the
+next section.
 
 The band limit did not push any model off Devanagari: 299/300 outputs were mostly
 Devanagari for whisper-small and whisper-medium, and 300/300 for both IndicConformer
@@ -159,8 +159,8 @@ The 8 kHz line plus G.711 raised Whisper's WER by 1.5–2.0 points over clean (s
 medium; paired 95% CIs exclude 0). IndicConformer showed no clear change over clean (0.0
 points for both decoders; the CIs include 0). On top of the 8 kHz band limit, the codec
 itself made no clear change for any of the four systems (+0.1 to +0.2 points; every CI
-includes 0). The simulation has no packet loss, jitter, AMR or line noise, so real phone
-calls are likely worse.
+includes 0). The simulation includes the G.711 mu-law codec, but not packet loss, jitter or
+line noise, so real phone calls are likely worse.
 
 The codec did not push any model off Devanagari
 ([script_counts.json](../runs/kathbath-hindi-telephony-g711/script_counts.json)): 299/300

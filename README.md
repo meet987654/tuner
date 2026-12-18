@@ -177,8 +177,10 @@ over clips, 5000 resamples, seed 0):
 | whisper-small | 54.7 (52.5–56.9) | +2.0 (+0.9 to +3.1) | +0.2 (−0.6 to +1.1), no clear change |
 
 The codec on top of the 8 kHz band limit made no clear change for any of the four systems.
-Most of Whisper's loss against clean is already there with the 8 kHz band limit alone (+1.8 and +1.3 points). No packet loss, jitter or line noise
-is simulated, so real phone calls are likely worse. Details in [docs/results.md](docs/results.md). This simulation has no codec compression, packet loss or line noise, so real phone calls are likely worse.
+Most of Whisper's loss against clean is already there with the 8 kHz band limit alone
+(+1.8 and +1.3 points). The simulation includes the G.711 mu-law codec, but not packet loss,
+jitter or line noise, so real phone calls are likely worse. Details in
+[docs/results.md](docs/results.md).
 
 Data: [Kathbath](https://huggingface.co/datasets/ai4bharat/Kathbath) by AI4Bharat
 ([paper](https://arxiv.org/abs/2208.11761)), credited per CC-BY-4.0 (the Hugging Face card);
