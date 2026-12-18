@@ -1,0 +1,34 @@
+{
+  "method": "Each output is classed by the script with the most letters (Unicode ranges in tuner/score/script.py): devanagari, latin, arabic_urdu (Arabic-script blocks, as written for Urdu), other (any other script), empty (no letters, or a failed call).",
+  "utterances": 300,
+  "systems": {
+    "whisper-small": {
+      "devanagari": 299,
+      "latin": 1,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
+    },
+    "whisper-medium": {
+      "devanagari": 298,
+      "latin": 2,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
+    },
+    "indicconformer-ctc": {
+      "devanagari": 300,
+      "latin": 0,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
+    },
+    "indicconformer-rnnt": {
+      "devanagari": 300,
+      "latin": 0,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
+    }
+  }
+}

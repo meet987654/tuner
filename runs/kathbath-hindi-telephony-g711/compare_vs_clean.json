@@ -1,0 +1,104 @@
+{
+  "metric": "wer_norm",
+  "run_a": "runs/kathbath-hindi-demo",
+  "run_b": "runs/kathbath-hindi-telephony-g711",
+  "method": "Clips matched by id. Paired bootstrap over clips (5000 resamples, seed 0, 95%): each resample draws the same clips for both runs. change = B - A in percentage points; b_worse_share = share of resamples where B's corpus WER is higher.",
+  "resamples": 5000,
+  "seed": 0,
+  "systems": [
+    {
+      "system": "whisper-small",
+      "clips": 300,
+      "failed_a": 0,
+      "failed_b": 0,
+      "a": {
+        "rate": 0.5267702936096719,
+        "low": 0.5047181279561757,
+        "high": 0.5493779766221291
+      },
+      "b": {
+        "rate": 0.5469199769717904,
+        "low": 0.5254803572966708,
+        "high": 0.5688818209507742
+      },
+      "change": {
+        "diff": 0.02014968336211853,
+        "low": 0.008978067795225584,
+        "high": 0.031351095891177724
+      },
+      "b_worse_share": 1.0
+    },
+    {
+      "system": "whisper-medium",
+      "clips": 300,
+      "failed_a": 0,
+      "failed_b": 0,
+      "a": {
+        "rate": 0.3963730569948187,
+        "low": 0.3768011551930417,
+        "high": 0.4160097421283638
+      },
+      "b": {
+        "rate": 0.4113413932066782,
+        "low": 0.3903363720406121,
+        "high": 0.43162327875158835
+      },
+      "change": {
+        "diff": 0.014968336211859501,
+        "low": 0.003987326196329499,
+        "high": 0.026300768122699127
+      },
+      "b_worse_share": 0.9978
+    },
+    {
+      "system": "indicconformer-ctc",
+      "clips": 300,
+      "failed_a": 0,
+      "failed_b": 0,
+      "a": {
+        "rate": 0.08981001727115717,
+        "low": 0.0774575367893369,
+        "high": 0.10322005982176967
+      },
+      "b": {
+        "rate": 0.08952216465169834,
+        "low": 0.07681363537588365,
+        "high": 0.103125157102844
+      },
+      "change": {
+        "diff": -0.00028785261945883656,
+        "low": -0.004040433200363928,
+        "high": 0.0035108507303430606
+      },
+      "b_worse_share": 0.409
+    },
+    {
+      "system": "indicconformer-rnnt",
+      "clips": 300,
+      "failed_a": 0,
+      "failed_b": 0,
+      "a": {
+        "rate": 0.08578008059873345,
+        "low": 0.0736567843834231,
+        "high": 0.09897152795068694
+      },
+      "b": {
+        "rate": 0.08606793321819228,
+        "low": 0.07348222017465142,
+        "high": 0.0994497606056987
+      },
+      "change": {
+        "diff": 0.00028785261945883656,
+        "low": -0.00399999999999999,
+        "high": 0.004321552310332543
+      },
+      "b_worse_share": 0.5306
+    }
+  ],
+  "only_in_a": [
+    "whisper-base",
+    "whisper-large-v3-turbo",
+    "whisper-tiny"
+  ],
+  "only_in_b": []
+}
