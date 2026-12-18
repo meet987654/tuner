@@ -8,6 +8,7 @@ from tuner.score.metrics import (
     char_counts,
     corpus_rate,
     score_utterance,
+    spacing_only,
     word_counts,
 )
 
@@ -22,5 +23,6 @@ __all__ = [
     "entity_hits",
     "paired_bootstrap",
     "score_utterance",
+    "spacing_only",
     "word_counts",
 ]

@@ -4,7 +4,7 @@ A run folder (runs/<name>/) holds only numbers, plus the worst examples per syst
 
 - run.json         when, where, which systems and versions, which were skipped and why
 - scores.json      corpus metrics with paired bootstrap CIs, pairwise gaps, per-tag WER
-- utterances.jsonl per-utterance error counts and latency (no text)
+- utterances.jsonl per-utterance error counts, spacing-only flag and latency (no text)
 - worst.json       the worst N utterances per system, with reference and output text
 - script_counts.json per system, how many outputs are mostly Devanagari, Latin, Urdu-script...
 
@@ -27,7 +27,7 @@ import numpy as np
 import soundfile as sf
 
 import tuner
-from tuner.adapters import AdapterError, ASRAdapter, create_adapter
+from tuner.adapters import AdapterError, ASRAdapter, OutOfCreditsError, create_adapter
 from tuner.bench.cache import ResultCache, audio_sha256, cache_key
 from tuner.bench.config import BenchConfig
 from tuner.gold.hinglish import PROFILE as HINGLISH_PROFILE
@@ -35,7 +35,14 @@ from tuner.gold.hinglish import check_hinglish_numbers
 from tuner.gold.schema import GoldUtterance
 from tuner.ingest.audio import TARGET_SR, load_audio, simulate_telephony
 from tuner.jsonl import read_jsonl
-from tuner.score import Interval, UtteranceScore, entity_hits, paired_bootstrap, score_utterance
+from tuner.score import (
+    Interval,
+    UtteranceScore,
+    entity_hits,
+    paired_bootstrap,
+    score_utterance,
+    spacing_only,
+)
 from tuner.score.script import devanagari_share, mostly_devanagari, script_counts
 
 Log = Callable[[str], None]
@@ -68,6 +75,7 @@ class SystemRun:
     cached: int = 0
     scores: list[UtteranceScore] = field(default_factory=list)
     entities: list[tuple[int, int]] = field(default_factory=list)
+    spacing_only: list[bool] = field(default_factory=list)
     revision: str | None = None
 
 
@@ -154,6 +162,8 @@ def transcribe_all(
             try:
                 result = adapter.transcribe(audio_for(item))
                 cache.put(adapter.name, item.key, version, result)
+            except OutOfCreditsError:
+                raise  # every later call would fail too; finished clips stay in the cache
             except AdapterError as e:
                 log(f"  {adapter.name}: {item.utterance.id}: {e}")
                 result, failed = None, True
@@ -223,6 +233,7 @@ def summarize(runs: list[SystemRun], items: list[Item], config: BenchConfig) -> 
                 "utterances": len(r.scores),
                 "failures": sum(r.failed),
                 "mostly_devanagari": sum(mostly_devanagari(h) for h in r.hypotheses),
+                "spacing_only": sum(r.spacing_only),
                 "from_cache": r.cached,
                 **{m: _interval(boot[m].systems[r.name]) for m in METRICS},
                 "entity_accuracy": _accuracy(entity_boot.systems[r.name]) if entity_boot else None,
@@ -384,6 +395,7 @@ def run_bench(
         for item, hyp in zip(items, run.hypotheses, strict=True):
             run.scores.append(score_utterance(item.utterance.reference_text, hyp))
             run.entities.append(entity_hits(item.utterance.tags.entities, hyp))
+            run.spacing_only.append(spacing_only(item.utterance.reference_text, hyp))
         runs.append(run)
 
     out = (out_dir or config.out_dir) / config.name
@@ -428,6 +440,7 @@ def run_bench(
                     "duration_s": round(item.duration_s, 3),
                     **{f"{m}_errors": getattr(s, m).errors for m in METRICS},
                     **{f"{m}_len": getattr(s, m).ref_len for m in METRICS},
+                    "spacing_only": r.spacing_only[i],
                     "entity_hits": r.entities[i][0],
                     "entity_total": r.entities[i][1],
                     "latency_s": None if r.failed[i] else round(r.latencies[i], 4),

@@ -54,6 +54,15 @@ def char_counts(reference: str, hypothesis: str) -> Counts:
     return Counts(out.substitutions, out.deletions, out.insertions, ref_len)
 
 
+def spacing_only(reference: str, hypothesis: str) -> bool:
+    """The normalized texts differ, but only in where the spaces are.
+
+    "लालबहादुर" against "लाल बहादुर" is one name written two ways, yet WER counts two errors.
+    """
+    ref, hyp = normalize(reference), normalize(hypothesis)
+    return ref != hyp and "".join(ref.split()) == "".join(hyp.split())
+
+
 def corpus_rate(counts: Sequence[Counts]) -> float:
     """Sum of errors over sum of reference lengths. NaN when there is no reference text."""
     total = sum(c.ref_len for c in counts)

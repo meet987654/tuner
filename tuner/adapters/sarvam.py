@@ -6,18 +6,28 @@ can still be configured (`model: "saarika:v2.5"`). The `mode` field applies to S
 models only, so it is not sent for Saarika. The REST endpoint is for clips under 30
 seconds; longer clips fail here before any upload (gold utterances are 2-20 s).
 
-No price is set: the units on https://www.sarvam.ai/api-pricing were unclear when this
-was written (2026-12-13). Set one in the bench config once checked.
+`max_attempts` (default 1, no retries) retries rate limits, 503 and network errors with
+backoff. Bench configs set it; the shadow proxy should not, since a live caller would wait.
+
+Sarvam bills in rupees. The price below converts its pay-as-you-go rate at the exchange
+rate its own pricing page shows; tax is excluded.
 """
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import soundfile as sf
 
-from tuner.adapters.base import AdapterError, ASRAdapter
-from tuner.adapters.http import Request, Transport, check, multipart, urllib_transport
+from tuner.adapters.base import AdapterError, ASRAdapter, Price
+from tuner.adapters.http import (
+    Request,
+    RetryingTransport,
+    Transport,
+    check,
+    multipart,
+    urllib_transport,
+)
 
 ENV_KEY = "SARVAM_API_KEY"
 URL = "https://api.sarvam.ai/speech-to-text"
@@ -28,12 +38,22 @@ SAARAS_MODES = frozenset({"transcribe", "translate", "verbatim", "translit", "co
 
 class SarvamAdapter(ASRAdapter):
     kind = "sarvam"
+    price: ClassVar[Price | None] = Price(
+        usd_per_minute=0.49 / 94,
+        source=(
+            "https://docs.sarvam.ai/api/getting-started/pricing (pay as you go, INR 0.49/min "
+            "excluding GST, at the page's INR 94 = USD 1)"
+        ),
+        checked="2026-12-19",
+    )
 
     def __init__(self, name: str, transport: Transport | None = None, **options: Any) -> None:
         super().__init__(name, **options)
         self.model = str(options.get("model", "saaras:v4"))
         self.language = str(options.get("language", "hi-IN"))
-        self.transport = transport or urllib_transport
+        self.transport = RetryingTransport(
+            transport or urllib_transport, int(options.get("max_attempts", 1))
+        )
         self.mode: str | None = None
         if self.model.startswith("saaras"):
             self.mode = str(options.get("mode", "transcribe"))
@@ -46,6 +66,9 @@ class SarvamAdapter(ASRAdapter):
 
     def missing(self) -> str | None:
         return None if os.environ.get(ENV_KEY) else f"no API key (set {ENV_KEY})"
+
+    def retry_overhead_s(self) -> float:
+        return self.transport.overhead_s
 
     def version(self) -> str:
         mode = f" mode={self.mode}" if self.mode else ""

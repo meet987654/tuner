@@ -3,7 +3,13 @@
 import importlib
 from typing import Any
 
-from tuner.adapters.base import AdapterError, ASRAdapter, Price, Transcription
+from tuner.adapters.base import (
+    AdapterError,
+    ASRAdapter,
+    OutOfCreditsError,
+    Price,
+    Transcription,
+)
 
 ADAPTERS: dict[str, str] = {
     "deepgram": "tuner.adapters.deepgram:DeepgramAdapter",
@@ -26,4 +32,12 @@ def create_adapter(kind: str, name: str, **options: Any) -> ASRAdapter:
     return adapter_class(kind)(name, **options)
 
 
-__all__ = ["ADAPTERS", "ASRAdapter", "AdapterError", "Price", "Transcription", "create_adapter"]
+__all__ = [
+    "ADAPTERS",
+    "ASRAdapter",
+    "AdapterError",
+    "OutOfCreditsError",
+    "Price",
+    "Transcription",
+    "create_adapter",
+]

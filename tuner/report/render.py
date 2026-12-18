@@ -60,6 +60,19 @@ def devanagari_count(system: dict[str, Any]) -> str:
     return "n/a" if count is None else f"{count}/{system['utterances']}"
 
 
+def spacing_count(system: dict[str, Any]) -> str:
+    """Outputs that differ from the reference only in spacing; n/a for older runs."""
+    count = system.get("spacing_only")
+    return "n/a" if count is None else f"{count}/{system['utterances']}"
+
+
+SPACING_NOTE = (
+    "Spacing only: outputs that match the reference once spaces are removed (both "
+    "normalized), but not before. WER counts each split or joined word as errors; CER "
+    "counts only the space, so read the two together."
+)
+
+
 def _tables(data: dict[str, Any]) -> dict[str, tuple[list[str], list[list[str]]]]:
     """Every table in the report as (header, rows), shared by both formats."""
     scores = data["scores"]
@@ -73,8 +86,9 @@ def _tables(data: dict[str, Any]) -> dict[str, tuple[list[str], list[list[str]]]
                 str(rank),
                 s["name"],
                 ci(s["wer_norm"]),
-                ci(s["wer_raw"]),
                 ci(s["cer_norm"]),
+                spacing_count(s),
+                ci(s["wer_raw"]),
                 ci(s["entity_accuracy"]) if s["entity_accuracy"] else "n/a (no entities)",
                 f"{num(lat['p50'])} / {num(lat['p95'])}",
                 money(s["cost_per_1000_min_usd"]),
@@ -115,8 +129,9 @@ def _tables(data: dict[str, Any]) -> dict[str, tuple[list[str], list[list[str]]]
                 "#",
                 "System",
                 "WER norm % (95% CI)",
+                "CER norm % (95% CI)",
+                "Spacing only",
                 "WER raw %",
-                "CER norm %",
                 "Entity acc. %",
                 "Latency s/audio-min p50 / p95",
                 "Cost / 1000 min",
@@ -164,7 +179,7 @@ def to_markdown(data: dict[str, Any]) -> str:
     out = [f"# ASR benchmark: {run['name']}", ""]
     out += [f"- {line}" for line in _about(run, scores)]
     out += ["", "## Ranking", "", "Ranked by normalized WER. Lower is better.", ""]
-    out.append(_md_table(*tables["ranked"]))
+    out += [_md_table(*tables["ranked"]), "", SPACING_NOTE]
     if run.get("skipped"):
         out += ["", "Skipped systems:", ""]
         out += [f"- {s['name']} ({s['adapter']}): skipped: {s['reason']}" for s in run["skipped"]]
@@ -229,6 +244,7 @@ def to_html(data: dict[str, Any]) -> str:
         *[f"<li>{e(line)}</li>" for line in _about(run, scores)],
         "</ul><h2>Ranking</h2><p>Ranked by normalized WER. Lower is better.</p>",
         _html_table(*tables["ranked"], numeric_from=2),
+        f"<p>{e(SPACING_NOTE)}</p>",
     ]
     if run.get("skipped"):
         parts.append("<p>Skipped systems:</p><ul>")

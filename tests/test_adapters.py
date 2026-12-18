@@ -9,9 +9,16 @@ import numpy as np
 import pytest
 
 from tests import audio_gen
-from tuner.adapters import ADAPTERS, AdapterError, create_adapter
+from tuner.adapters import ADAPTERS, AdapterError, OutOfCreditsError, create_adapter
 from tuner.adapters.base import ASRAdapter
-from tuner.adapters.http import Request, Response, multipart, urllib_transport
+from tuner.adapters.http import (
+    Request,
+    Response,
+    RetryingTransport,
+    Transport,
+    multipart,
+    urllib_transport,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "vendors"
 EXPECTED = "मुझे ढाई लाख का लोन चाहिए"
@@ -109,7 +116,7 @@ def test_sarvam_request_and_parse(wav: Path, monkeypatch: pytest.MonkeyPatch) ->
     adapter = create_adapter("sarvam", "s", transport=transport)
     result = adapter.transcribe(wav)
     assert result.text == EXPECTED
-    assert result.cost_usd is None  # no verified price
+    assert result.cost_usd == pytest.approx(3.0 / 60 * 0.49 / 94)
     (req,) = transport.requests
     assert req.url == "https://api.sarvam.ai/speech-to-text"
     assert req.headers["api-subscription-key"] == "sv-test"
@@ -164,6 +171,97 @@ def test_sarvam_key_comes_from_env_only(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.delenv("SARVAM_API_KEY", raising=False)
     adapter = create_adapter("sarvam", "s", api_key="should-be-ignored")
     assert adapter.missing() == "no API key (set SARVAM_API_KEY)"
+
+
+# --- retries -----------------------------------------------------------------------
+
+
+class Script:
+    """A transport that plays back responses (or raises exceptions) in order."""
+
+    def __init__(self, *steps: Response | Exception) -> None:
+        self.steps = list(steps)
+        self.calls = 0
+
+    def __call__(self, request: Request) -> Response:
+        step = self.steps[min(self.calls, len(self.steps) - 1)]
+        self.calls += 1
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+
+REQUEST = Request("POST", "https://example.invalid", {}, b"")
+OK = Response(200, b'{"transcript": "ok"}')
+
+
+def retrying(inner: Transport, attempts: int) -> tuple[RetryingTransport, list[float]]:
+    """A retrying transport on a fake clock that only moves while it waits."""
+    waits: list[float] = []
+    return RetryingTransport(inner, attempts, waits.append, lambda: sum(waits)), waits
+
+
+def test_retry_backs_off_then_succeeds() -> None:
+    inner = Script(Response(429, b""), TimeoutError(), Response(503, b""), OK)
+    transport, waits = retrying(inner, 6)
+    assert transport(REQUEST) is OK
+    assert waits == [1.0, 2.0, 4.0]
+    assert transport.overhead_s == 7.0
+    assert transport(REQUEST) is OK
+    assert transport.overhead_s == 0.0  # reset for each call
+
+
+def test_retry_after_is_followed_up_to_a_cap() -> None:
+    def limited(value: str) -> Response:
+        return Response(429, b"", {"retry-after": value})
+
+    bad = [limited("Wed, 21 Oct 2026 07:28:00 GMT"), limited("nan"), limited("-5")]
+    transport, waits = retrying(Script(limited("7"), limited("9999"), *bad, OK), 6)
+    assert transport(REQUEST) is OK
+    assert waits == [7.0, 60.0, 4.0, 8.0, 16.0]
+
+
+def test_retry_gives_up_after_max_attempts() -> None:
+    inner = Script(Response(429, b"slow down"))
+    transport, waits = retrying(inner, 3)
+    assert transport(REQUEST).status == 429
+    assert inner.calls == 3 and len(waits) == 2
+    dead = Script(ConnectionResetError())
+    with pytest.raises(AdapterError, match="network error after 2 attempt"):
+        retrying(dead, 2)[0](REQUEST)
+    assert dead.calls == 2
+
+
+@pytest.mark.parametrize("status", [400, 402, 403, 500])
+def test_other_statuses_are_not_retried(status: int) -> None:
+    inner = Script(Response(status, b""))
+    assert retrying(inner, 6)[0](REQUEST).status == status
+    assert inner.calls == 1
+
+
+def test_sarvam_retries_only_when_asked_and_leaves_waits_out_of_latency(
+    wav: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SARVAM_API_KEY", "sv-test")
+    limited = Response(429, b"", {"retry-after": "0.5"})
+    once = Script(limited, OK)
+    with pytest.raises(AdapterError, match="HTTP 429"):
+        create_adapter("sarvam", "s", transport=once).transcribe(wav)
+    assert once.calls == 1
+    adapter = create_adapter("sarvam", "s", transport=Script(limited, OK), max_attempts=2)
+    result = adapter.transcribe(wav)
+    assert result.text == "ok"
+    assert adapter.retry_overhead_s() >= 0.45
+    assert result.latency_s < 0.4
+    assert adapter.version() == create_adapter("sarvam", "s").version()  # same cache entries
+
+
+def test_402_is_out_of_credits(wav: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SARVAM_API_KEY", "sv-test")
+    inner = Script(Response(402, b"insufficient_quota_error"))
+    with pytest.raises(OutOfCreditsError, match="HTTP 402"):
+        create_adapter("sarvam", "s", transport=inner, max_attempts=6).transcribe(wav)
+    assert inner.calls == 1
 
 
 # --- shared error handling ---------------------------------------------------------

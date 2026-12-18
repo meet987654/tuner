@@ -13,6 +13,7 @@ from tuner.score import (
     entity_hits,
     paired_bootstrap,
     score_utterance,
+    spacing_only,
     word_counts,
 )
 
@@ -67,6 +68,15 @@ def test_normalized_wer_on_fixture_is_lower_than_raw() -> None:
     # real word errors survive normalization: deletion of "बहुत", "morning" inserted,
     # and the "मेज पर" / "में जपर" split
     assert norm > 0
+
+
+def test_spacing_only_differences() -> None:
+    ref = "लालबहादुर शास्त्री भी थे"
+    assert spacing_only(ref, "लाल बहादुर शास्त्री भी थे।")  # punctuation is normalized away
+    assert spacing_only("लाल बहादुर", "लालबहादुर")
+    assert not spacing_only(ref, ref)  # no difference at all
+    assert not spacing_only(ref, "लाल बहादुर शास्त्री भी है")  # a wrong word as well
+    assert not spacing_only(ref, "")
 
 
 def test_entity_hits_use_value_and_normalization() -> None:

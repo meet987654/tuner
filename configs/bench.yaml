@@ -1,4 +1,4 @@
-# Benchmark the open models on the Kathbath Hindi demo set (see docs/demo-data.md).
+# Benchmark the open models and Sarvam on the Kathbath Hindi demo set (see docs/demo-data.md).
 # Run:   tuner bench --config configs/bench.yaml
 # Then:  tuner report runs/kathbath-hindi-demo --format html
 #
@@ -19,6 +19,7 @@ notes:
   - "20 speakers, Hindi only: no Hinglish code-switching, few digits or entities."
   - "References are Kathbath's own transcripts, not hand-corrected for this benchmark."
   - "Open models ran on a laptop CPU, one file at a time. Whisper: faster-whisper int8. IndicConformer: indic-conformer-600m-multilingual pinned to commit 2a77d30, loaded by the repository's own code (transformers trust_remote_code); TorchScript feature preprocessor, ONNX encoder and CTC/RNNT decoders run by onnxruntime on CPU. Hosted latency would differ."
+  - "Sarvam ran through its hosted REST API (saaras:v4 and saarika:v2.5, as served on the run date; Sarvam marks saarika as deprecated). Its latency includes network time from this laptop, but not rate-limit waits or failed attempts, so it can't be compared with the CPU latencies."
 
 systems:
   - name: whisper-tiny
@@ -54,4 +55,8 @@ systems:
     options: {model: chirp_3, language: hi-IN, location: us}
   - name: sarvam-saaras-v4
     adapter: sarvam
-    options: {model: "saaras:v4", mode: transcribe, language: hi-IN}
+    options: {model: "saaras:v4", mode: transcribe, language: hi-IN, max_attempts: 6}
+  # Sarvam marks Saarika as deprecated; it was still served on 2026-12-19.
+  - name: sarvam-saarika-v2.5
+    adapter: sarvam
+    options: {model: "saarika:v2.5", language: hi-IN, max_attempts: 6}

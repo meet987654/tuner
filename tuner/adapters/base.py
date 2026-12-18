@@ -18,6 +18,10 @@ class AdapterError(RuntimeError):
     """A system failed to transcribe a file (bad response, HTTP error, model error)."""
 
 
+class OutOfCreditsError(AdapterError):
+    """The vendor account has no credit left (HTTP 402). The bench stops on this one."""
+
+
 @dataclass(frozen=True)
 class Price:
     """List price per audio minute, where it came from, and when it was checked."""
@@ -64,6 +68,10 @@ class ASRAdapter(ABC):
     def _transcribe(self, audio_path: Path) -> str:
         """Return the transcript text for one file."""
 
+    def retry_overhead_s(self) -> float:
+        """Seconds the last call spent on failed attempts and waits between them."""
+        return 0.0
+
     def close(self) -> None:
         """Free any loaded model. The bench calls this before the next system loads."""
         return None
@@ -71,7 +79,7 @@ class ASRAdapter(ABC):
     def transcribe(self, audio_path: Path) -> Transcription:
         start = time.perf_counter()
         text = self._transcribe(audio_path)
-        latency = time.perf_counter() - start
+        latency = time.perf_counter() - start - self.retry_overhead_s()
         return Transcription(text=text.strip(), latency_s=latency, cost_usd=self.cost(audio_path))
 
     def cost(self, audio_path: Path) -> float | None:

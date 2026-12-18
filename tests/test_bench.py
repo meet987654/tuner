@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from typer.testing import CliRunner
 
 from tests import audio_gen
-from tuner.adapters import AdapterError, ASRAdapter, create_adapter
+from tuner.adapters import AdapterError, ASRAdapter, OutOfCreditsError, create_adapter
 from tuner.adapters.base import Price, Transcription
 from tuner.bench.cache import ResultCache, audio_sha256, cache_key
 from tuner.bench.config import BenchConfig, load_config
@@ -223,7 +223,12 @@ def test_config_validation(tmp_path: Path, gold: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("file", "condition"), [("bench.yaml", "clean"), ("bench-telephony.yaml", "telephony")]
+    ("file", "condition"),
+    [
+        ("bench.yaml", "clean"),
+        ("bench-telephony.yaml", "telephony"),
+        ("bench-telephony-g711.yaml", "telephony-g711"),
+    ],
 )
 def test_shipped_configs_are_valid(file: str, condition: str) -> None:
     config = load_config(Path(__file__).parents[1] / "configs" / file)
@@ -231,6 +236,42 @@ def test_shipped_configs_are_valid(file: str, condition: str) -> None:
     assert config.condition == condition
     for system in config.systems:
         create_adapter(system.adapter, system.name, **system.options)
+    sarvam = {s.options["model"]: s.options for s in config.systems if s.adapter == "sarvam"}
+    assert set(sarvam) == {"saaras:v4", "saarika:v2.5"}
+    assert all(options["max_attempts"] > 1 for options in sarvam.values())
+
+
+def test_out_of_credits_stops_the_run_and_keeps_finished_clips(
+    tmp_path: Path, gold: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Broke(FakeAdapter):
+        def _transcribe(self, audio_path: Path) -> str:
+            text = super()._transcribe(audio_path)
+            if self.name == "sloppy" and audio_path.stem == "u1":
+                raise OutOfCreditsError("fake: HTTP 402")
+            return text
+
+    config = make_config(tmp_path, gold)
+    with pytest.raises(OutOfCreditsError):
+        run_bench(config, log=lambda _: None, factory=lambda kind, name, **o: Broke(name, **o))
+    assert FakeAdapter.calls == {"perfect": 4, "sloppy": 2}  # nothing sent after the 402
+    assert not (tmp_path / "runs" / "t").exists()
+    run_bench(config, log=lambda _: None, factory=factory)
+    assert FakeAdapter.calls == {"perfect": 4, "sloppy": 5}  # u0 came from the cache
+
+
+def test_spacing_only_outputs_are_counted_and_reported(tmp_path: Path, gold: Path) -> None:
+    config = make_config(tmp_path, gold)
+    config.systems[0].options["outputs"]["u3"] = "खा ता बंद करना है"
+    out = run_bench(config, log=lambda _: None, factory=factory)
+    systems = json.loads((out / "scores.json").read_text("utf-8"))["systems"]
+    assert {s["name"]: s["spacing_only"] for s in systems} == {"perfect": 1, "sloppy": 0}
+    rows = [json.loads(line) for line in (out / "utterances.jsonl").read_text("utf-8").splitlines()]
+    assert [r["id"] for r in rows if r["spacing_only"]] == ["u3"]
+    md = render(out, "md")
+    assert "| WER norm % (95% CI) | CER norm % (95% CI) | Spacing only |" in md
+    assert "| 1/4 |" in md and "once spaces are removed" in md
+    assert "once spaces are removed" in render(out, "html")
 
 
 def test_report_markdown_and_html(tmp_path: Path, gold: Path) -> None:

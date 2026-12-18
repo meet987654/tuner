@@ -6,6 +6,9 @@
 data/
 *.wav
 *.mp3
+*.flac
+*.m4a
+*.ogg
 !tests/fixtures/**/*.wav
 !tests/fixtures/**/*.mp3
 

@@ -169,12 +169,16 @@ def bench(
     """
     from pydantic import ValidationError
 
+    from tuner.adapters import OutOfCreditsError
     from tuner.bench.config import load_config
     from tuner.bench.runner import run_bench
 
     try:
         cfg = load_config(config)
         out = run_bench(cfg, limit=limit, log=typer.echo, systems=system, out_dir=out_dir)
+    except OutOfCreditsError as e:
+        typer.echo(f"error: out of credits, run stopped, no run folder written: {e}", err=True)
+        raise typer.Exit(1) from e
     except (FileNotFoundError, ValueError, ValidationError) as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(1) from e
