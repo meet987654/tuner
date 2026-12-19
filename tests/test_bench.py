@@ -507,7 +507,10 @@ def test_bench_system_filter_and_out_dir(tmp_path: Path, gold: Path) -> None:
         run_bench(config, log=lambda _: None, factory=factory, systems=["nope"])
 
 
-def test_cli_bench_system_and_out_dir(tmp_path: Path, gold: Path) -> None:
+def test_cli_bench_system_and_out_dir(
+    tmp_path: Path, gold: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
     config = tmp_path / "bench.yaml"
     config.write_text(
         yaml.safe_dump(
