@@ -1,6 +1,6 @@
 # ASR benchmark: kathbath-hindi-telephony
 
-- Run `kathbath-hindi-telephony`, 2026-12-17T17:03:30+00:00, tuner 0.0.1 (commit f5fe4a4)
+- Run `kathbath-hindi-telephony`, 2026-12-18T19:03:34+00:00, tuner 0.0.1 (commit 3eecaf1)
 - Data: Kathbath Hindi (AI4Bharat), valid split, 300 clips, band-limited to 8 kHz: 300 utterances, 27.54 min of audio. References: Kathbath reference transcripts, not hand-corrected.
 - Confidence intervals: paired bootstrap over utterances, 5000 resamples, seed 0, 95%.
 - Machine: Windows-11-10.0.26300-SP0, 12 CPUs. Latency is wall-clock seconds per minute of audio, one file at a time.
@@ -10,12 +10,16 @@
 
 Ranked by normalized WER. Lower is better.
 
-| # | System | WER norm % (95% CI) | WER raw % | CER norm % | Entity acc. % | Latency s/audio-min p50 / p95 | Cost / 1000 min | Failures | Mostly Devanagari |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | indicconformer-rnnt | 8.5 (7.3–9.8) | 9.3 (8.0–10.6) | 2.4 (2.1–2.8) | n/a (no entities) | 66.83 / 86.21 | n/a (self-hosted) | 0 | 300/300 |
-| 2 | indicconformer-ctc | 8.9 (7.6–10.2) | 9.6 (8.3–11.0) | 2.6 (2.2–3.0) | n/a (no entities) | 28.30 / 39.18 | n/a (self-hosted) | 0 | 300/300 |
-| 3 | whisper-medium | 40.9 (39.0–43.0) | 46.4 (44.5–48.3) | 15.6 (14.6–16.6) | n/a (no entities) | 188.34 / 273.98 | n/a (self-hosted) | 0 | 299/300 |
-| 4 | whisper-small | 54.5 (52.4–56.5) | 55.7 (53.6–57.7) | 21.0 (20.0–22.1) | n/a (no entities) | 62.61 / 94.01 | n/a (self-hosted) | 0 | 299/300 |
+| # | System | WER norm % (95% CI) | CER norm % (95% CI) | Spacing only | WER raw % | Entity acc. % | Latency s/audio-min p50 / p95 | Cost / 1000 min | Failures | Mostly Devanagari |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | sarvam-saaras-v4 | 7.1 (6.0–8.3) | 2.1 (1.7–2.5) | 18/300 | 16.9 (15.6–18.2) | n/a (no entities) | 4.80 / 7.35 | $5.21 | 0 | 300/300 |
+| 2 | sarvam-saarika-v2.5 | 8.2 (7.0–9.6) | 2.4 (2.0–2.9) | 13/300 | 14.5 (13.2–15.9) | n/a (no entities) | 5.60 / 9.00 | $5.21 | 0 | 300/300 |
+| 3 | indicconformer-rnnt | 8.5 (7.3–9.8) | 2.4 (2.1–2.8) | 12/300 | 9.3 (8.0–10.6) | n/a (no entities) | 66.83 / 86.21 | n/a (self-hosted) | 0 | 300/300 |
+| 4 | indicconformer-ctc | 8.9 (7.6–10.2) | 2.6 (2.2–3.0) | 12/300 | 9.6 (8.3–11.0) | n/a (no entities) | 28.30 / 39.18 | n/a (self-hosted) | 0 | 300/300 |
+| 5 | whisper-medium | 40.9 (39.0–43.0) | 15.6 (14.6–16.6) | 0/300 | 46.4 (44.5–48.3) | n/a (no entities) | 188.34 / 273.98 | n/a (self-hosted) | 0 | 299/300 |
+| 6 | whisper-small | 54.5 (52.4–56.5) | 21.0 (20.0–22.1) | 0/300 | 55.7 (53.6–57.7) | n/a (no entities) | 62.61 / 94.01 | n/a (self-hosted) | 0 | 299/300 |
+
+Spacing only: outputs that match the reference once spaces are removed (both normalized), but not before. WER counts each split or joined word as errors; CER counts only the space, so read the two together.
 
 ## Limits
 
@@ -23,7 +27,8 @@ Ranked by normalized WER. Lower is better.
 - Read speech, not real calls: speakers read sentences in a quiet room.
 - 20 speakers, Hindi only: no Hinglish code-switching, few digits or entities.
 - References are Kathbath's own transcripts, not hand-corrected for this benchmark.
-- Open models ran on a laptop CPU (Whisper int8, IndicConformer fp32 ONNX); hosted latency would differ.
+- Open models ran on a laptop CPU, one file at a time. Whisper: faster-whisper int8. IndicConformer: indic-conformer-600m-multilingual pinned to commit 2a77d30, loaded by the repository's own code (transformers trust_remote_code); TorchScript feature preprocessor, ONNX encoder and CTC/RNNT decoders run by onnxruntime on CPU. Hosted latency would differ.
+- Sarvam ran through its hosted REST API (saaras:v4 and saarika:v2.5, as served on the run date; Sarvam marks saarika as deprecated). Its latency includes network time from this laptop, but not rate-limit waits or failed attempts, so it can't be compared with the CPU latencies.
 
 ## Pairwise differences
 
@@ -34,21 +39,32 @@ A gap counts as clear only when its 95% interval excludes zero.
 | whisper-small − whisper-medium | 13.5 (11.7 to 15.3) | whisper-medium better |
 | whisper-small − indicconformer-ctc | 45.6 (43.6 to 47.4) | indicconformer-ctc better |
 | whisper-small − indicconformer-rnnt | 45.9 (44.0 to 47.8) | indicconformer-rnnt better |
+| whisper-small − sarvam-saaras-v4 | 47.4 (45.4 to 49.3) | sarvam-saaras-v4 better |
+| whisper-small − sarvam-saarika-v2.5 | 46.2 (44.3 to 48.1) | sarvam-saarika-v2.5 better |
 | whisper-medium − indicconformer-ctc | 32.1 (30.2 to 34.0) | indicconformer-ctc better |
 | whisper-medium − indicconformer-rnnt | 32.4 (30.6 to 34.3) | indicconformer-rnnt better |
+| whisper-medium − sarvam-saaras-v4 | 33.9 (32.0 to 35.8) | sarvam-saaras-v4 better |
+| whisper-medium − sarvam-saarika-v2.5 | 32.7 (30.8 to 34.6) | sarvam-saarika-v2.5 better |
 | indicconformer-ctc − indicconformer-rnnt | 0.3 (-0.1 to 0.9) | no clear difference |
+| indicconformer-ctc − sarvam-saaras-v4 | 1.8 (1.0 to 2.6) | sarvam-saaras-v4 better |
+| indicconformer-ctc − sarvam-saarika-v2.5 | 0.6 (-0.1 to 1.4) | no clear difference |
+| indicconformer-rnnt − sarvam-saaras-v4 | 1.4 (0.7 to 2.2) | sarvam-saaras-v4 better |
+| indicconformer-rnnt − sarvam-saarika-v2.5 | 0.3 (-0.5 to 1.0) | no clear difference |
+| sarvam-saaras-v4 − sarvam-saarika-v2.5 | -1.2 (-1.8 to -0.5) | sarvam-saaras-v4 better |
 
 ## Normalized WER % by tag
 
-| Tag | Utterances | indicconformer-rnnt | indicconformer-ctc | whisper-medium | whisper-small |
-|---|---|---|---|---|---|
-| language_mix=hi | 300 | 8.5 | 8.9 | 40.9 | 54.5 |
-| audio_quality=fair | 43 | 7.9 | 8.4 | 44.5 | 59.1 |
-| audio_quality=good | 257 | 8.6 | 8.9 | 40.3 | 53.6 |
-| labels=(none) | 300 | 8.5 | 8.9 | 40.9 | 54.5 |
+| Tag | Utterances | sarvam-saaras-v4 | sarvam-saarika-v2.5 | indicconformer-rnnt | indicconformer-ctc | whisper-medium | whisper-small |
+|---|---|---|---|---|---|---|---|
+| language_mix=hi | 300 | 7.1 | 8.2 | 8.5 | 8.9 | 40.9 | 54.5 |
+| audio_quality=fair | 43 | 6.5 | 7.9 | 7.9 | 8.4 | 44.5 | 59.1 |
+| audio_quality=good | 257 | 7.2 | 8.3 | 8.6 | 8.9 | 40.3 | 53.6 |
+| labels=(none) | 300 | 7.1 | 8.2 | 8.5 | 8.9 | 40.9 | 54.5 |
 
 ## Versions
 
+- sarvam-saaras-v4: sarvam saaras:v4 mode=transcribe language=hi-IN
+- sarvam-saarika-v2.5: sarvam saarika:v2.5 language=hi-IN
 - indicconformer-rnnt: indicconformer ai4bharat/indic-conformer-600m-multilingual@2a77d305038dfc502fd9464e7d028b90381976cb decoding=rnnt language=hi
 - indicconformer-ctc: indicconformer ai4bharat/indic-conformer-600m-multilingual@2a77d305038dfc502fd9464e7d028b90381976cb decoding=ctc language=hi
 - whisper-medium: faster-whisper 1.2.1 model=medium compute=int8 beam=5 language=hi cpu_threads=6
@@ -153,3 +169,53 @@ A gap counts as clear only when its 95% interval excludes zero.
 | 844424933487458-38-m_0001 | 31 | धीरेधीरे ऐसे कई निर्माणकार्य उत्तर की ओर विस्तार करते हुए राजस्थान में बढ़े | धीरे धीरे ऐसे कई निर्माण कार्य उत्तर की ओर विस्तार करते हुए राजस्थान में बढ़े |
 | 844424931147362-164-f_0001 | 29 | बीएसई के स्माल कैप और मिड कैप सूचकांकों का हाल भी बुरा ही है | बीएससी के स्मॉल कैंप और मिड कैंप सूचकांकों का हाल भी बुरा ही है |
 | 844424932348783-384-f_0001 | 29 | सो वो इस मुहिम को चलायेंगे जरूर मगर एकला चलो रे के सिद्धांत पर | सो वो इस मुहिम को चलाएंगे जरूर मगर एकलाचलोरे के सिद्धांत पर |
+
+## Worst 20: sarvam-saaras-v4
+
+| Utterance | WER % | Reference | Output |
+|---|---|---|---|
+| 844424933475865-38-m_0001 | 64 | लुम्दे नेपालके मेची अंचलके इलाम जिलाकी एक गाँव विकास समिति है | लुम्दे नेपाल के मैची अंचल के इलाम जिला की एक गाँव विकास समिति है। |
+| 844424933487453-38-m_0001 | 45 | धीरेधीरे दोनो देशों के बीच राजनैतिक और सांस्कृतिक सम्बंध स्थापित हुए | धीरे-धीरे दोनों देशों के बीच राजनीतिक और सांस्कृतिक संबंध स्थापित हुए। |
+| 844424931153774-164-f_0001 | 42 | बीएसई के मिडकैप और स्मॉलकैप सूचकांकों में भी गिरावट का रुख रहा | बीएससी के मिड कैप और स्मॉल कैप सूचकांकों में भी गिरावट का रुख रहा। |
+| 844424933487468-38-m_0001 | 42 | एमिल बर्नार्ड के छात्रों में से एक स्वीडिश चित्रकार इवान एगुएली थे | इमिल् बाउर्नॉड के छात्र में एक स्वीडिश चित्रकार इवान युगुली थे। |
+| 844424933485784-349-m_0001 | 40 | जमैका के गवर्नरजनरल यानि महाराज्यपाल जमैका की रानी के निवासिय स्थानीय राजप्रतिनिधि का पद है | जमैका के गवर्नर जनरल यानी महाराज्यपाल जमैका की रानी के निवासी या स्थानीय जनप्रतिनिधि का पद है। |
+| 844424933477544-662-m_0001 | 38 | इस ताल में नौकाविहार करने वालों को विशेष सुविधायें प्रदान की गयी है | इस ताल में नौका विहार करने वालों को विशेष सुविधाएँ प्रदान की गई हैं। |
+| 844424933489384-38-m_0001 | 38 | इसका प्रसार पुरुषों और महिलाओं में एकसमान है | इसका प्रचार पुरुषों और महिलाओं में एक समान है। |
+| 844424931032311-252-f_0001 | 33 | उन्होने आगे बताया कि सफैदा आधारित वन खेती में अंतरखेती भी की जा सकती हैं | उन्होंने आगे बताया कि सफौदा आधारित वन खेती में अंतर खेती भी की जा सकती है। |
+| 844424933485789-349-m_0001 | 33 | खुशवन्त सिंह के उपन्यासों में प्रसिद्ध हैं डेल्ही ट्रेन टू पाकिस्तान दि कंपनी ऑफ़ वूमन | खुशवंत सिंह के उपन्यासों में प्रसिद्ध है दिल्ली ट्रेन टू पाकिस्तान, द कंपनी ऑफ वुमन। |
+| 844424930761288-252-f_0001 | 33 | जलती लोहड़ी के चारों तक झूमकर गिद्दा डाला गया | जलती लोहड़ी के चारों तरफ झूम के गिद्दा डाला गया। |
+| 844424933487419-38-m_0001 | 31 | ब्रज भूषण शरणभारत के उत्तर प्रदेश की दूसरी विधानसभा सभा में विधायक रहे | ब्रजभूषण शरण भारत के उत्तर प्रदेश की दूसरी विधानसभा में विधायक रहे। |
+| 844424933487458-38-m_0001 | 31 | धीरेधीरे ऐसे कई निर्माणकार्य उत्तर की ओर विस्तार करते हुए राजस्थान में बढ़े | धीरे-धीरे ऐसे कई निर्माण कार्य उत्तर की ओर विस्तार करते हुए राजस्थान में बढ़े। |
+| 844424930895352-252-f_0001 | 29 | उपमुख्यमंत्री पर टॉक टू एके कैंपेन में सरकारी पैसे के दुरुपयोग का आरोप है | उप मुख्यमंत्री पर टॉक टू ए के कैंपेन में सरकारी पैसे के दुरुपयोग का आरोप है। |
+| 844424933462237-38-m_0001 | 29 | इस प्रकार सिद्धयोग को कभीकभी विशुद्ध हिंदू अभ्यास के बजाय सार्वभौमिक माना जाता है | इस प्रकार सिध्रु योग को कभी-कभी विशुद्ध हिंदू अभ्यास के बजाय सार्वभौमिक माना जाता है। |
+| 844424930793364-252-f_0001 | 27 | इसमें दो यूएसबी इंटरफेस और एक टाइप सी इंटरफेस शामिल है | इनमें से दो यूएसबी इंटरफेस और एक टाइप सी इंटरफेस शामिल हैं। |
+| 844424931273762-939-f_0001 | 27 | न रेडियो सुन सकते हैं और न टेलिविजन देख सकते हैं | ना रेडियो सुन सकते हैं और ना टेलीविजन देख सकते हैं। |
+| 844424933459525-759-m_0001 | 27 | महन्त संकट मोचन विश्वम्भर नाथ मिश्र से प्रसाद ग्रहण करते हैं | महंत संकट मोचन विश्व भर नाथ मिश्र से प्रसाद ग्रहण करते हैं। |
+| 844424933462464-662-m_0001 | 27 | इसका पुराना नाम टेल्को टाटा इंजिनीयरिंग ऐंड लोकोमोटिव कंपनी लिमिटेड था | इसका पुराना नाम टेलको टाटा इंजीनियरिंग एंड लोकोमोटिव कंपनी लिमिटेड था। |
+| 844424932776070-888-f_0001 | 25 | इसी कारण इस त्यौहार का नाम अन्नकूट पड़ा | इसी कारण इस त्योहार का नाम अनकुट पड़ा। |
+| 844424932869037-727-f_0001 | 25 | लालबहादुर शास्त्री भी निर्णय लेने में सक्षम थे | लाल बहादुर शास्त्री भी निर्णय लेने में सक्षम थे। |
+
+## Worst 20: sarvam-saarika-v2.5
+
+| Utterance | WER % | Reference | Output |
+|---|---|---|---|
+| 844424933475865-38-m_0001 | 73 | लुम्दे नेपालके मेची अंचलके इलाम जिलाकी एक गाँव विकास समिति है | लुमदे नेपाल के मैची अंचल के इलाम जिला की एक गाँव विकास समिति है |
+| 844424933485784-349-m_0001 | 47 | जमैका के गवर्नरजनरल यानि महाराज्यपाल जमैका की रानी के निवासिय स्थानीय राजप्रतिनिधि का पद है | जमैका के गवर्नर जनरल यानी महाराजपाल जमैका की रानी के निवासी स्थानीय जनप्रतिनिधि का पद हैं |
+| 844424933487453-38-m_0001 | 45 | धीरेधीरे दोनो देशों के बीच राजनैतिक और सांस्कृतिक सम्बंध स्थापित हुए | धीरे धीरे दोनों देशों के बीच राजनीतिक और सांस्कृतिक संबंध स्थापित हुए। |
+| 844424930761288-252-f_0001 | 44 | जलती लोहड़ी के चारों तक झूमकर गिद्दा डाला गया | जलती लोहड़ी के चारों तरफ़ झूम के गिद्धा डाला गया। |
+| 844424933255417-550-m_0001 | 44 | रक्तचाप की दवा रक्त वाहिकाओं को आराम पहुंचाती है | रक्त श्राप की दवा रक्तवाहिकाओं को आराम पहुंचाती है। |
+| 844424931153774-164-f_0001 | 42 | बीएसई के मिडकैप और स्मॉलकैप सूचकांकों में भी गिरावट का रुख रहा | बीएससी के मिड कैंप और स्मॉल कैंप सूचकांकों में भी गिरावट का रुख रहा |
+| 844424933487468-38-m_0001 | 42 | एमिल बर्नार्ड के छात्रों में से एक स्वीडिश चित्रकार इवान एगुएली थे | इमेल बनोड के साथ में एक स्वीडिश चित्रकार इवान युगुली थे |
+| 844424930501884-229-f_0001 | 40 | शिवाजी महाराज के वंशज उदयनराजे भोसले भाजपा में हुए शामिल | शिवाजी महाराज के वंशज उदयन राजे भोसले भाजपा में शामिल हुए |
+| 844424933477544-662-m_0001 | 38 | इस ताल में नौकाविहार करने वालों को विशेष सुविधायें प्रदान की गयी है | इस ताल में नौका विहार करने वालों को विशेष सुविधाएँ प्रदान की गई हैं। |
+| 844424933474852-38-m_0001 | 38 | शिरस्थान नेपाल का एक हिन्दू धार्मिक स्थल है | शीर्ष स्थान नेपाल का एक हिंदू धार्मिक स्थल है। |
+| 844424933477613-349-m_0001 | 38 | बाभनलाय बीहता पटना बिहार स्थित एक गाँव है | बाभन लाई बिहता पटना बिहार स्थित एक गाँव है |
+| 844424933489384-38-m_0001 | 38 | इसका प्रसार पुरुषों और महिलाओं में एकसमान है | इसका प्रचार पुरुषों और महिलाओं में एक समान है। |
+| 844424931032311-252-f_0001 | 33 | उन्होने आगे बताया कि सफैदा आधारित वन खेती में अंतरखेती भी की जा सकती हैं | उन्होंने आगे बताया कि सफोदा आधारित वन खेती में अंतर खेती भी की जा सकती है। |
+| 844424933485789-349-m_0001 | 33 | खुशवन्त सिंह के उपन्यासों में प्रसिद्ध हैं डेल्ही ट्रेन टू पाकिस्तान दि कंपनी ऑफ़ वूमन | कुशवंत सिंह के उपन्यासों में प्रसिद्ध है दिल्ली ट्रेन टू पाकिस्तान दी कंपनी ऑफ वुमन |
+| 844424933489679-390-m_0001 | 33 | गुआं के पास बहुदेववादी धर्म था जो प्रकृति के कई देवता थे | गुआ के पास बहु देववादी धर्म था जो प्रकृति के कई वेद देवता थे |
+| 844424930830600-252-f_0001 | 31 | अन्य सफ़ेद बौनों की तरह वैन मानॅन का तारा भी बहुत घना है | अन सफेद बोनों की तरह वॉन मैनन का तारा भी बहुत घना है |
+| 844424933487419-38-m_0001 | 31 | ब्रज भूषण शरणभारत के उत्तर प्रदेश की दूसरी विधानसभा सभा में विधायक रहे | ब्रजभूषण शरण भारत के उत्तर प्रदेश की दूसरी विधानसभा में विधायक रहे |
+| 844424933487458-38-m_0001 | 31 | धीरेधीरे ऐसे कई निर्माणकार्य उत्तर की ओर विस्तार करते हुए राजस्थान में बढ़े | धीरे धीरे ऐसे कई निर्माण कार्यों उत्तर की ओर विस्तार करते हुए राजस्थान में बढ़े |
+| 844424930683403-252-f_0001 | 30 | पंचकूला ब्लाक समितियों के अध्यक्ष पदों के लिए ड्रा संपन्न | पंचकुला ब्लॉक समितियों के अध्यक्ष पदों के लिए ड्रॉ संपन्न |
+| 844424932758657-645-f_0001 | 30 | फिलहाल शव को पॉस्टमार्टम के लिए भेज दिया गया है | फिलहाल शव को पोस्टमार्टम के लिए भेजा गया है। |

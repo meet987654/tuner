@@ -50,6 +50,20 @@
       "arabic_urdu": 0,
       "other": 0,
       "empty": 0
+    },
+    "sarvam-saaras-v4": {
+      "devanagari": 300,
+      "latin": 0,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
+    },
+    "sarvam-saarika-v2.5": {
+      "devanagari": 300,
+      "latin": 0,
+      "arabic_urdu": 0,
+      "other": 0,
+      "empty": 0
     }
   }
 }

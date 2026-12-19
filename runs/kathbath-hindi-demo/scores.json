@@ -1,5 +1,7 @@
 {
   "ranking": [
+    "sarvam-saaras-v4",
+    "sarvam-saarika-v2.5",
     "indicconformer-rnnt",
     "indicconformer-ctc",
     "whisper-large-v3-turbo",
@@ -10,13 +12,98 @@
   ],
   "systems": [
     {
+      "name": "sarvam-saaras-v4",
+      "adapter": "sarvam",
+      "version": "sarvam saaras:v4 mode=transcribe language=hi-IN",
+      "utterances": 300,
+      "failures": 0,
+      "mostly_devanagari": 300,
+      "spacing_only": 18,
+      "from_cache": 0,
+      "wer_norm": {
+        "estimate": 0.07081174438687392,
+        "low": 0.059534081104400345,
+        "high": 0.08271178205255313
+      },
+      "wer_raw": {
+        "estimate": 0.1655152561888313,
+        "low": 0.1532407701674475,
+        "high": 0.17847996735908703
+      },
+      "cer_norm": {
+        "estimate": 0.020648104819840897,
+        "low": 0.01713588641337037,
+        "high": 0.024352070219422407
+      },
+      "cer_raw": {
+        "estimate": 0.04187780301706564,
+        "low": 0.037993016069766676,
+        "high": 0.04602459340726856
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 4.388141740218065,
+        "p95": 7.472038833405289
+      },
+      "cost_per_1000_min_usd": 5.212765957446809,
+      "price": {
+        "usd_per_minute": 0.005212765957446809,
+        "source": "https://docs.sarvam.ai/api/getting-started/pricing (pay as you go, INR 0.49/min excluding GST, at the page's INR 94 = USD 1)",
+        "checked": "2026-12-19"
+      }
+    },
+    {
+      "name": "sarvam-saarika-v2.5",
+      "adapter": "sarvam",
+      "version": "sarvam saarika:v2.5 language=hi-IN",
+      "utterances": 300,
+      "failures": 0,
+      "mostly_devanagari": 300,
+      "spacing_only": 13,
+      "from_cache": 0,
+      "wer_norm": {
+        "estimate": 0.0800230282095567,
+        "low": 0.06817530585715169,
+        "high": 0.09266198093259331
+      },
+      "wer_raw": {
+        "estimate": 0.13529073114565343,
+        "low": 0.12255985247174532,
+        "high": 0.1486493222074253
+      },
+      "cer_norm": {
+        "estimate": 0.024333177351427236,
+        "low": 0.020417650783069997,
+        "high": 0.028522050119808455
+      },
+      "cer_raw": {
+        "estimate": 0.03686877511794513,
+        "low": 0.032880248436509586,
+        "high": 0.04117672259472837
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 5.139043944155587,
+        "p95": 9.43398840769489
+      },
+      "cost_per_1000_min_usd": 5.212765957446809,
+      "price": {
+        "usd_per_minute": 0.005212765957446809,
+        "source": "https://docs.sarvam.ai/api/getting-started/pricing (pay as you go, INR 0.49/min excluding GST, at the page's INR 94 = USD 1)",
+        "checked": "2026-12-19"
+      }
+    },
+    {
       "name": "indicconformer-rnnt",
       "adapter": "indicconformer",
       "version": "indicconformer ai4bharat/indic-conformer-600m-multilingual@2a77d305038dfc502fd9464e7d028b90381976cb decoding=rnnt language=hi",
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 300,
-      "from_cache": 5,
+      "spacing_only": 11,
+      "from_cache": 300,
       "wer_norm": {
         "estimate": 0.08578008059873345,
         "low": 0.0736567843834231,
@@ -53,7 +140,8 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 300,
-      "from_cache": 5,
+      "spacing_only": 11,
+      "from_cache": 300,
       "wer_norm": {
         "estimate": 0.08981001727115717,
         "low": 0.0774575367893369,
@@ -90,6 +178,7 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 299,
+      "spacing_only": 2,
       "from_cache": 300,
       "wer_norm": {
         "estimate": 0.3160621761658031,
@@ -127,6 +216,7 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 299,
+      "spacing_only": 0,
       "from_cache": 300,
       "wer_norm": {
         "estimate": 0.3963730569948187,
@@ -164,6 +254,7 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 298,
+      "spacing_only": 0,
       "from_cache": 300,
       "wer_norm": {
         "estimate": 0.5267702936096719,
@@ -201,6 +292,7 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 0,
+      "spacing_only": 0,
       "from_cache": 300,
       "wer_norm": {
         "estimate": 0.9896373056994818,
@@ -238,6 +330,7 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 23,
+      "spacing_only": 0,
       "from_cache": 300,
       "wer_norm": {
         "estimate": 0.9910765687967761,
@@ -331,6 +424,26 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-tiny",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.918825561312608,
+        "low": 0.8983146486118851,
+        "high": 0.9409185840956434
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-tiny",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.9096142774899252,
+        "low": 0.8885279146264042,
+        "high": 0.9319811095994358
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "whisper-base",
       "b": "whisper-small",
       "diff": {
@@ -381,6 +494,26 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-base",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.9202648244099022,
+        "low": 0.8988547968281358,
+        "high": 0.9422419432348673
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-base",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.9110535405872193,
+        "low": 0.8891117335202607,
+        "high": 0.9335403879451941
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "whisper-small",
       "b": "whisper-medium",
       "diff": {
@@ -421,6 +554,26 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-small",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.45595854922279794,
+        "low": 0.43476972280777754,
+        "high": 0.478000146627566
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-small",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.44674726540011517,
+        "low": 0.4258437575082686,
+        "high": 0.4688221877237467
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "whisper-medium",
       "b": "whisper-large-v3-turbo",
       "diff": {
@@ -451,6 +604,26 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-medium",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.32556131260794474,
+        "low": 0.3065712188502344,
+        "high": 0.3449678782738626
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-medium",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.31635002878526197,
+        "low": 0.29733522114661143,
+        "high": 0.33584649610328576
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "whisper-large-v3-turbo",
       "b": "indicconformer-ctc",
       "diff": {
@@ -471,6 +644,26 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-large-v3-turbo",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.2452504317789292,
+        "low": 0.22654370988122985,
+        "high": 0.2643751198343091
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-large-v3-turbo",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.23603914795624642,
+        "low": 0.21769083454880597,
+        "high": 0.2551288726066208
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "indicconformer-ctc",
       "b": "indicconformer-rnnt",
       "diff": {
@@ -479,6 +672,56 @@
         "high": 0.008869877484639525
       },
       "a_better_share": 0.0402
+    },
+    {
+      "a": "indicconformer-ctc",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.018998272884283254,
+        "low": 0.011540431389920142,
+        "high": 0.02650756641547416
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "indicconformer-ctc",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.00978698906160047,
+        "low": 0.0034020346830861458,
+        "high": 0.0164355062668448
+      },
+      "a_better_share": 0.0022
+    },
+    {
+      "a": "indicconformer-rnnt",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.014968336211859529,
+        "low": 0.007260846261253039,
+        "high": 0.022821681666848493
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "indicconformer-rnnt",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.005757052389176745,
+        "low": -0.0008693574149592493,
+        "high": 0.012676736259606297
+      },
+      "a_better_share": 0.041
+    },
+    {
+      "a": "sarvam-saaras-v4",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": -0.009211283822682784,
+        "low": -0.014964136462850457,
+        "high": -0.003437410484101982
+      },
+      "a_better_share": 0.9996
     }
   ],
   "per_tag": {
@@ -492,7 +735,9 @@
           "whisper-medium": 0.3963730569948187,
           "whisper-large-v3-turbo": 0.3160621761658031,
           "indicconformer-ctc": 0.08981001727115717,
-          "indicconformer-rnnt": 0.08578008059873345
+          "indicconformer-rnnt": 0.08578008059873345,
+          "sarvam-saaras-v4": 0.07081174438687392,
+          "sarvam-saarika-v2.5": 0.0800230282095567
         }
       }
     },
@@ -506,7 +751,9 @@
           "whisper-medium": 0.43186180422264875,
           "whisper-large-v3-turbo": 0.3781190019193858,
           "indicconformer-ctc": 0.09021113243761997,
-          "indicconformer-rnnt": 0.08445297504798464
+          "indicconformer-rnnt": 0.08445297504798464,
+          "sarvam-saaras-v4": 0.05950095969289827,
+          "sarvam-saarika-v2.5": 0.08061420345489444
         }
       },
       "good": {
@@ -518,7 +765,9 @@
           "whisper-medium": 0.390111750761937,
           "whisper-large-v3-turbo": 0.3051134439552997,
           "indicconformer-ctc": 0.08973924822214698,
-          "indicconformer-rnnt": 0.08601422282424653
+          "indicconformer-rnnt": 0.08601422282424653,
+          "sarvam-saaras-v4": 0.07280731459532679,
+          "sarvam-saarika-v2.5": 0.07991872671859127
         }
       }
     },
@@ -532,7 +781,9 @@
           "whisper-medium": 0.3963730569948187,
           "whisper-large-v3-turbo": 0.3160621761658031,
           "indicconformer-ctc": 0.08981001727115717,
-          "indicconformer-rnnt": 0.08578008059873345
+          "indicconformer-rnnt": 0.08578008059873345,
+          "sarvam-saaras-v4": 0.07081174438687392,
+          "sarvam-saarika-v2.5": 0.0800230282095567
         }
       }
     }

@@ -1,5 +1,7 @@
 {
   "ranking": [
+    "sarvam-saaras-v4",
+    "sarvam-saarika-v2.5",
     "indicconformer-rnnt",
     "indicconformer-ctc",
     "whisper-medium",
@@ -7,13 +9,98 @@
   ],
   "systems": [
     {
+      "name": "sarvam-saaras-v4",
+      "adapter": "sarvam",
+      "version": "sarvam saaras:v4 mode=transcribe language=hi-IN",
+      "utterances": 300,
+      "failures": 0,
+      "mostly_devanagari": 300,
+      "spacing_only": 18,
+      "from_cache": 0,
+      "wer_norm": {
+        "estimate": 0.07081174438687392,
+        "low": 0.05950907986656475,
+        "high": 0.08288885343866867
+      },
+      "wer_raw": {
+        "estimate": 0.16896948762233735,
+        "low": 0.1563845050215208,
+        "high": 0.18187118745077643
+      },
+      "cer_norm": {
+        "estimate": 0.020940570893776322,
+        "low": 0.01728332525540501,
+        "high": 0.0248730426209964
+      },
+      "cer_raw": {
+        "estimate": 0.043042693226163435,
+        "low": 0.039008177669548186,
+        "high": 0.04735399302719686
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 4.797319028634076,
+        "p95": 7.351557805534079
+      },
+      "cost_per_1000_min_usd": 5.212765957446809,
+      "price": {
+        "usd_per_minute": 0.005212765957446809,
+        "source": "https://docs.sarvam.ai/api/getting-started/pricing (pay as you go, INR 0.49/min excluding GST, at the page's INR 94 = USD 1)",
+        "checked": "2026-12-19"
+      }
+    },
+    {
+      "name": "sarvam-saarika-v2.5",
+      "adapter": "sarvam",
+      "version": "sarvam saarika:v2.5 language=hi-IN",
+      "utterances": 300,
+      "failures": 0,
+      "mostly_devanagari": 300,
+      "spacing_only": 13,
+      "from_cache": 0,
+      "wer_norm": {
+        "estimate": 0.08232584916522741,
+        "low": 0.06957414406215863,
+        "high": 0.09550930291139181
+      },
+      "wer_raw": {
+        "estimate": 0.14536557282671272,
+        "low": 0.13167508082721388,
+        "high": 0.1590058245695713
+      },
+      "cer_norm": {
+        "estimate": 0.02427468413664015,
+        "low": 0.020229843466632914,
+        "high": 0.02864361731731839
+      },
+      "cer_raw": {
+        "estimate": 0.03908206651523094,
+        "low": 0.03482082624401402,
+        "high": 0.043631276013398994
+      },
+      "entity_accuracy": null,
+      "entities": 0,
+      "latency_s_per_audio_min": {
+        "p50": 5.595255972158501,
+        "p95": 9.001548022287741
+      },
+      "cost_per_1000_min_usd": 5.212765957446809,
+      "price": {
+        "usd_per_minute": 0.005212765957446809,
+        "source": "https://docs.sarvam.ai/api/getting-started/pricing (pay as you go, INR 0.49/min excluding GST, at the page's INR 94 = USD 1)",
+        "checked": "2026-12-19"
+      }
+    },
+    {
       "name": "indicconformer-rnnt",
       "adapter": "indicconformer",
       "version": "indicconformer ai4bharat/indic-conformer-600m-multilingual@2a77d305038dfc502fd9464e7d028b90381976cb decoding=rnnt language=hi",
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 300,
-      "from_cache": 5,
+      "spacing_only": 12,
+      "from_cache": 300,
       "wer_norm": {
         "estimate": 0.08520437535981577,
         "low": 0.07281118693603338,
@@ -50,7 +137,8 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 300,
-      "from_cache": 5,
+      "spacing_only": 12,
+      "from_cache": 300,
       "wer_norm": {
         "estimate": 0.08865860679332183,
         "low": 0.0761520870345207,
@@ -87,6 +175,7 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 299,
+      "spacing_only": 0,
       "from_cache": 300,
       "wer_norm": {
         "estimate": 0.40932642487046633,
@@ -124,6 +213,7 @@
       "utterances": 300,
       "failures": 0,
       "mostly_devanagari": 299,
+      "spacing_only": 0,
       "from_cache": 300,
       "wer_norm": {
         "estimate": 0.5446171560161197,
@@ -187,6 +277,26 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-small",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.4738054116292458,
+        "low": 0.45387744352596915,
+        "high": 0.49311136624569457
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-small",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.4622913068508923,
+        "low": 0.4425837436749915,
+        "high": 0.48141775863420333
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "whisper-medium",
       "b": "indicconformer-ctc",
       "diff": {
@@ -207,6 +317,26 @@
       "a_better_share": 0.0
     },
     {
+      "a": "whisper-medium",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.3385146804835924,
+        "low": 0.3200564568459328,
+        "high": 0.3576790382233825
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "whisper-medium",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.32700057570523894,
+        "low": 0.3083328521939954,
+        "high": 0.3461661177689645
+      },
+      "a_better_share": 0.0
+    },
+    {
       "a": "indicconformer-ctc",
       "b": "indicconformer-rnnt",
       "diff": {
@@ -215,6 +345,56 @@
         "high": 0.00850194299355626
       },
       "a_better_share": 0.0746
+    },
+    {
+      "a": "indicconformer-ctc",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.017846862406447908,
+        "low": 0.009867183126790137,
+        "high": 0.026134405514072367
+      },
+      "a_better_share": 0.0
+    },
+    {
+      "a": "indicconformer-ctc",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.006332757628094418,
+        "low": -0.0011645512198913577,
+        "high": 0.01399801646373516
+      },
+      "a_better_share": 0.0446
+    },
+    {
+      "a": "indicconformer-rnnt",
+      "b": "sarvam-saaras-v4",
+      "diff": {
+        "estimate": 0.014392630972941856,
+        "low": 0.006622373665399058,
+        "high": 0.022481829678087244
+      },
+      "a_better_share": 0.0002
+    },
+    {
+      "a": "indicconformer-rnnt",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": 0.0028785261945883656,
+        "low": -0.004563735562402129,
+        "high": 0.010092417792615167
+      },
+      "a_better_share": 0.1982
+    },
+    {
+      "a": "sarvam-saaras-v4",
+      "b": "sarvam-saarika-v2.5",
+      "diff": {
+        "estimate": -0.01151410477835349,
+        "low": -0.0177024549865702,
+        "high": -0.005220266404626396
+      },
+      "a_better_share": 0.9998
     }
   ],
   "per_tag": {
@@ -225,7 +405,9 @@
           "whisper-small": 0.5446171560161197,
           "whisper-medium": 0.40932642487046633,
           "indicconformer-ctc": 0.08865860679332183,
-          "indicconformer-rnnt": 0.08520437535981577
+          "indicconformer-rnnt": 0.08520437535981577,
+          "sarvam-saaras-v4": 0.07081174438687392,
+          "sarvam-saarika-v2.5": 0.08232584916522741
         }
       }
     },
@@ -236,7 +418,9 @@
           "whisper-small": 0.5911708253358925,
           "whisper-medium": 0.44529750479846447,
           "indicconformer-ctc": 0.08445297504798464,
-          "indicconformer-rnnt": 0.07869481765834933
+          "indicconformer-rnnt": 0.07869481765834933,
+          "sarvam-saaras-v4": 0.06525911708253358,
+          "sarvam-saarika-v2.5": 0.07869481765834933
         }
       },
       "good": {
@@ -245,7 +429,9 @@
           "whisper-small": 0.5364036572976634,
           "whisper-medium": 0.40298002031832036,
           "indicconformer-ctc": 0.08940060954961057,
-          "indicconformer-rnnt": 0.08635286149678294
+          "indicconformer-rnnt": 0.08635286149678294,
+          "sarvam-saaras-v4": 0.07179139857771757,
+          "sarvam-saarika-v2.5": 0.0829664747714189
         }
       }
     },
@@ -256,7 +442,9 @@
           "whisper-small": 0.5446171560161197,
           "whisper-medium": 0.40932642487046633,
           "indicconformer-ctc": 0.08865860679332183,
-          "indicconformer-rnnt": 0.08520437535981577
+          "indicconformer-rnnt": 0.08520437535981577,
+          "sarvam-saaras-v4": 0.07081174438687392,
+          "sarvam-saarika-v2.5": 0.08232584916522741
         }
       }
     }
