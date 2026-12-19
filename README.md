@@ -35,7 +35,7 @@ tuner report runs/kathbath-hindi-demo --format html   # or --format md
 # Same clips through a simulated phone line (8 kHz band limit), in its own run folder
 tuner bench --config configs/bench-telephony.yaml --system whisper-small
 
-# Same again with the G.711 mu-law codec on the 8 kHz line (config only; not yet run)
+# Same again with the G.711 mu-law codec on the 8 kHz line
 tuner bench --config configs/bench-telephony-g711.yaml --system whisper-small
 
 # Paired WER change between two runs of the same clips, with a 95% CI
@@ -99,29 +99,52 @@ entity accuracy (one figure over all entity types for now) before WER.
 
 ## Results
 
-Open models (Whisper and AI4Bharat IndicConformer) on the Kathbath Hindi demo set (300
-clips, 27.5 min, 20 speakers), laptop CPU. From
+Sarvam's hosted API and open models (AI4Bharat IndicConformer and Whisper, on a laptop CPU)
+on the Kathbath Hindi demo set (300 clips, 27.5 min, 20 speakers). From
 [`runs/kathbath-hindi-demo/`](runs/kathbath-hindi-demo/report.md):
 
-| # | System | Language | WER norm % (95% CI) | CER norm % | Latency s/audio-min p50 / p95 | Outputs mostly Devanagari |
-|---|---|---|---|---|---|---|
-| 1 | indicconformer-rnnt | `hi` | 8.6 (7.4–9.9) | 2.5 | 66.21 / 87.75 | 300/300 |
-| 2 | indicconformer-ctc | `hi` | 9.0 (7.7–10.3) | 2.6 | 27.61 / 38.03 | 300/300 |
-| 3 | whisper-large-v3-turbo | forced `hi` | 31.6 (29.6–33.7) | 10.5 | 218.97 / 336.90 | 299/300 |
-| 4 | whisper-medium | forced `hi` | 39.6 (37.7–41.6) | 15.0 | 190.71 / 298.84 | 299/300 |
-| 5 | whisper-small | forced `hi` | 52.7 (50.5–54.9) | 20.0 | 59.70 / 106.39 | 298/300 |
-| 6 | whisper-tiny | forced `hi` | 99.0 (97.1–101.0) | 92.3 | 27.03 / 76.57 | 0/300 |
-| 7 | whisper-base | forced `hi` | 99.1 (97.2–101.1) | 85.5 | 23.05 / 168.79 | 23/300 |
+| # | System | Language | WER norm % (95% CI) | CER norm % | WER raw % | Latency s/audio-min p50 / p95 | Outputs mostly Devanagari |
+|---|---|---|---|---|---|---|---|
+| 1 | sarvam-saaras-v4 (hosted) | `hi-IN` | 7.1 (6.0–8.3) | 2.1 | 16.6 | 4.39 / 7.47 (incl. network) | 300/300 |
+| 2 | sarvam-saarika-v2.5 (hosted, deprecated) | `hi-IN` | 8.0 (6.8–9.3) | 2.4 | 13.5 | 5.14 / 9.43 (incl. network) | 300/300 |
+| 3 | indicconformer-rnnt | `hi` | 8.6 (7.4–9.9) | 2.5 | 9.2 | 66.21 / 87.75 | 300/300 |
+| 4 | indicconformer-ctc | `hi` | 9.0 (7.7–10.3) | 2.6 | 9.6 | 27.61 / 38.03 | 300/300 |
+| 5 | whisper-large-v3-turbo | forced `hi` | 31.6 (29.6–33.7) | 10.5 | 33.5 | 218.97 / 336.90 | 299/300 |
+| 6 | whisper-medium | forced `hi` | 39.6 (37.7–41.6) | 15.0 | 45.7 | 190.71 / 298.84 | 299/300 |
+| 7 | whisper-small | forced `hi` | 52.7 (50.5–54.9) | 20.0 | 54.3 | 59.70 / 106.39 | 298/300 |
+| 8 | whisper-tiny | forced `hi` | 99.0 (97.1–101.0) | 92.3 | 105.1 | 27.03 / 76.57 | 0/300 |
+| 9 | whisper-base | forced `hi` | 99.1 (97.2–101.1) | 85.5 | 104.6 | 23.05 / 168.79 | 23/300 |
 
 Read these numbers with care:
 
 - Kathbath Hindi is read speech, not phone calls: 300 clips from 20 speakers.
 - The references are Kathbath's own transcripts, not hand-corrected.
 - There are no digits and no Hinglish, so entity accuracy is not measured.
-- Every row set the language to `hi`; none used auto-detect.
-- Latency was measured on a laptop CPU. It can't be compared with GPU or hosted APIs.
+- Every row set the language to Hindi; none used auto-detect.
+- Open-model latency was measured on a laptop CPU. Sarvam's is its hosted API and includes
+  network time, so the two can't be compared.
+- Sarvam results are for the API versions served on 2026-12-19: `saaras:v4` and
+  `saarika:v2.5`, which Sarvam marks as deprecated. Hosted models can change.
 
-IndicConformer (`indic-conformer-600m-multilingual` at commit `2a77d30`) is far ahead: RNNT
+Sarvam `saaras:v4` has the lowest normalized WER, 7.1%. Its lead over IndicConformer RNNT is
+small but clear: 1.5 points (95% CI 0.7 to 2.3). `saarika:v2.5` vs RNNT is not a clear
+difference (0.6 points, −0.1 to 1.3).
+
+Normalization removes formatting and spelling differences (punctuation, nukta and chandrabindu,
+number words vs digits, listed spelling variants) from both texts before scoring. Raw WER
+ranks the systems differently: RNNT 9.2%, CTC 9.6%, `saarika:v2.5` 13.5%, `saaras:v4` 16.6%.
+The main cause is punctuation: Sarvam adds marks such as "।", and the references have none,
+so each marked word counts as wrong.
+
+`saaras:v4` differed from the reference only by spacing on 18 of 300 clips, such as
+"लाल बहादुर" for "लालबहादुर". Normalization doesn't fix spacing, and WER counts each such split
+as two errors, so read CER next to WER.
+
+Sarvam's pay-as-you-go price is ₹0.49 per audio minute, excluding GST
+([pricing page](https://docs.sarvam.ai/api/getting-started/pricing), checked 2026-12-19).
+IndicConformer is free to self-host: no per-minute fee, but you pay for the hardware.
+
+IndicConformer (`indic-conformer-600m-multilingual` at commit `2a77d30`) is far ahead of Whisper: RNNT
 8.6% and CTC 9.0% normalized WER, against 31.6% for whisper-large-v3-turbo. The paired gap
 to turbo is 23.0 points for RNNT (95% CI 21.3 to 24.8) and 22.6 for CTC (20.9 to 24.4), and
 the per-system intervals don't overlap. RNNT vs CTC is not a clear difference (0.4 points,
@@ -129,21 +152,23 @@ the per-system intervals don't overlap. RNNT vs CTC is not a clear difference (0
 
 CTC is about 2.4× faster than RNNT on CPU, with no clear accuracy difference.
 
+Kathbath is a public dataset, so any of these models may have seen it in training.
 IndicConformer and Kathbath are both from AI4Bharat, and IndicConformer's training data may
-include Kathbath's train split, so this comparison is in-domain for IndicConformer. Whisper
-was not trained on Kathbath. These numbers are for Kathbath Hindi read speech, not Hindi ASR
+include Kathbath's train split, so this comparison is in-domain for IndicConformer. Sarvam may
+have trained on Kathbath as well. We have no evidence that Whisper did, but OpenAI has not
+published a list of its training datasets. These numbers are for Kathbath Hindi read speech, not Hindi ASR
 in general. The 300 clips are from Kathbath's valid split
 ([`scripts/fetch_demo_data.py`](scripts/fetch_demo_data.py)).
 
 Among Whisper models, turbo is the most accurate but the slowest on CPU int8 (turbo keeps large-v3's encoder and cuts the decoder from 32 to 4 layers, per the [openai/whisper-large-v3-turbo model card](https://huggingface.co/openai/whisper-large-v3-turbo); on CPU the encoder dominates): 8.0 points lower
 normalized WER than whisper-medium (95% CI 6.5 to 9.5). Medium is 13.0 points lower than
-whisper-small (11.3 to 14.8), but about 3× slower. Every pairwise gap is clear except tiny vs
+whisper-small (11.3 to 14.8), but about 3× slower. Every gap between Whisper models is clear except tiny vs
 base: no clear difference (−0.1 points, −2.6 to 2.4). tiny and base score around 99% because, even
 with Hindi forced, they mostly don't write Devanagari: tiny wrote 296 of 300 outputs in
 Latin script; base wrote 186 in Latin, 90 in Urdu script and 23 in Devanagari. Every
 non-Devanagari word counts as wrong
-([script counts](runs/kathbath-hindi-demo/script_counts.json)). Hosted vendors were not run
-(no API key). Details in [docs/results.md](docs/results.md).
+([script counts](runs/kathbath-hindi-demo/script_counts.json)). Deepgram and Google were not
+run (no API key). Details in [docs/results.md](docs/results.md).
 
 ### Telephony (simulated)
 
@@ -151,15 +176,17 @@ The same 300 clips resampled to 8 kHz and back, so nothing above 4 kHz reaches t
 From [`runs/kathbath-hindi-telephony/`](runs/kathbath-hindi-telephony/compare_vs_clean.md),
 `tuner compare` (clips matched by id, paired bootstrap over clips, 5000 resamples, seed 0):
 
-| System | Clean WER norm % | Telephony WER norm % | Change, points | 95% CI of paired difference | Excludes 0 |
-|---|---|---|---|---|---|
-| whisper-small | 52.7 | 54.5 | +1.8 | +0.5 to +3.0 | yes |
-| whisper-medium | 39.6 | 40.9 | +1.3 | +0.2 to +2.4 | yes |
-| indicconformer-ctc | 9.0 | 8.9 | -0.1 | -0.5 to +0.3 | no |
-| indicconformer-rnnt | 8.6 | 8.5 | -0.1 | -0.5 to +0.3 | no |
+| System | Clean WER norm % | Telephony WER norm % | Telephony CER norm % | WER change, points | 95% CI of paired difference | Excludes 0 |
+|---|---|---|---|---|---|---|
+| whisper-small | 52.7 | 54.5 | 21.0 | +1.8 | +0.5 to +3.0 | yes |
+| whisper-medium | 39.6 | 40.9 | 15.6 | +1.3 | +0.2 to +2.4 | yes |
+| indicconformer-ctc | 9.0 | 8.9 | 2.6 | -0.1 | -0.5 to +0.3 | no |
+| indicconformer-rnnt | 8.6 | 8.5 | 2.4 | -0.1 | -0.5 to +0.3 | no |
+| sarvam-saarika-v2.5 | 8.0 | 8.2 | 2.4 | +0.2 | -0.2 to +0.6 | no |
+| sarvam-saaras-v4 | 7.1 | 7.1 | 2.1 | 0.0 | -0.4 to +0.4 | no |
 
 An 8 kHz band limit alone raised Whisper's WER by 1.3–1.8 points (small and medium; paired
-95% CIs exclude 0). IndicConformer showed no clear change (−0.1 points for both decoders;
+95% CIs exclude 0). IndicConformer and Sarvam showed no clear change (−0.1 to +0.2 points;
 the CIs include 0).
 
 ### Telephony with the G.711 codec (simulated)
@@ -169,14 +196,16 @@ The same clips at 8 kHz, also encoded and decoded with G.711 mu-law. From
 `tuner compare` against the clean run and the plain 8 kHz telephony run (paired bootstrap
 over clips, 5000 resamples, seed 0):
 
-| System | G.711 WER norm % (95% CI) | vs clean, points (95% CI) | vs 8 kHz telephony, points (95% CI) |
-|---|---|---|---|
-| indicconformer-rnnt | 8.6 (7.3–9.9) | 0.0 (−0.4 to +0.4), no clear change | +0.1 (−0.1 to +0.3), no clear change |
-| indicconformer-ctc | 9.0 (7.7–10.3) | 0.0 (−0.4 to +0.4), no clear change | +0.1 (−0.1 to +0.3), no clear change |
-| whisper-medium | 41.1 (39.0–43.2) | +1.5 (+0.4 to +2.6) | +0.2 (−0.7 to +1.1), no clear change |
-| whisper-small | 54.7 (52.5–56.9) | +2.0 (+0.9 to +3.1) | +0.2 (−0.6 to +1.1), no clear change |
+| System | G.711 WER norm % (95% CI) | G.711 CER norm % | WER vs clean, points (95% CI) | WER vs 8 kHz telephony, points (95% CI) |
+|---|---|---|---|---|
+| sarvam-saaras-v4 | 7.1 (6.0–8.3) | 2.1 | 0.0 (−0.4 to +0.4), no clear change | 0.0 (−0.1 to +0.1), no clear change |
+| sarvam-saarika-v2.5 | 8.3 (7.0–9.6) | 2.5 | +0.3 (−0.1 to +0.7), no clear change | +0.1 (−0.1 to +0.2), no clear change |
+| indicconformer-rnnt | 8.6 (7.3–9.9) | 2.5 | 0.0 (−0.4 to +0.4), no clear change | +0.1 (−0.1 to +0.3), no clear change |
+| indicconformer-ctc | 9.0 (7.7–10.3) | 2.7 | 0.0 (−0.4 to +0.4), no clear change | +0.1 (−0.1 to +0.3), no clear change |
+| whisper-medium | 41.1 (39.0–43.2) | 15.9 | +1.5 (+0.4 to +2.6) | +0.2 (−0.7 to +1.1), no clear change |
+| whisper-small | 54.7 (52.5–56.9) | 21.2 | +2.0 (+0.9 to +3.1) | +0.2 (−0.6 to +1.1), no clear change |
 
-The codec on top of the 8 kHz band limit made no clear change for any of the four systems.
+The codec on top of the 8 kHz band limit made no clear change for any of the six systems.
 Most of Whisper's loss against clean is already there with the 8 kHz band limit alone
 (+1.8 and +1.3 points). The simulation includes the G.711 mu-law codec, but not packet loss,
 jitter or line noise, so real phone calls are likely worse. Details in
