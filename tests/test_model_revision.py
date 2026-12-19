@@ -1,7 +1,9 @@
 """IndicConformer is pinned to a repository commit: in run.json and in the cache key."""
 
 import json
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -34,7 +36,11 @@ def indic_system(model: CountingModel, resolver: Any, name: str = "ic-ctc") -> d
     }
 
 
-def test_version_carries_the_commit_and_whisper_is_unchanged() -> None:
+def test_version_carries_the_commit_and_whisper_is_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # faster-whisper is an optional extra, so CI doesn't have it.
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(__version__="1.2.1"))
     adapter = create_adapter("indicconformer", "ic", model=object(), resolver=lambda _: SHA_A)
     assert adapter.revision() == SHA_A
     assert adapter.version() == (
@@ -52,8 +58,9 @@ def test_version_carries_the_commit_and_whisper_is_unchanged() -> None:
         cpu_threads=6,
     )
     assert whisper.revision() is None
-    assert whisper.version().endswith("model=small compute=int8 beam=5 language=hi cpu_threads=6")
-    assert "@" not in whisper.version()
+    assert whisper.version() == (
+        "faster-whisper 1.2.1 model=small compute=int8 beam=5 language=hi cpu_threads=6"
+    )
 
 
 def test_resolver_runs_once_and_a_pinned_revision_skips_it() -> None:
@@ -120,22 +127,20 @@ def test_unresolvable_commit_fails_the_run_and_caches_nothing(
 def test_resolve_commit_falls_back_to_the_local_snapshot(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    import huggingface_hub
-
     class Offline:
         def model_info(self, repo: str) -> Any:
             raise OSError("offline")
 
-    monkeypatch.setattr(huggingface_hub, "HfApi", Offline)
-    monkeypatch.setattr(
-        huggingface_hub, "snapshot_download", lambda repo, local_files_only: str(tmp_path / SHA_A)
-    )
+    def snapshot(repo: str, local_files_only: bool) -> str:
+        return str(tmp_path / SHA_A)
+
+    # huggingface_hub is an optional extra, so CI doesn't have it.
+    hub = SimpleNamespace(HfApi=Offline, snapshot_download=snapshot)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
     assert ic.resolve_commit("org/model") == SHA_A
 
 
 def test_resolve_commit_raises_when_nothing_works(monkeypatch: pytest.MonkeyPatch) -> None:
-    import huggingface_hub
-
     class Offline:
         def model_info(self, repo: str) -> Any:
             raise OSError("offline")
@@ -143,8 +148,8 @@ def test_resolve_commit_raises_when_nothing_works(monkeypatch: pytest.MonkeyPatc
     def no_cache(repo: str, local_files_only: bool) -> str:
         raise FileNotFoundError("not cached")
 
-    monkeypatch.setattr(huggingface_hub, "HfApi", Offline)
-    monkeypatch.setattr(huggingface_hub, "snapshot_download", no_cache)
+    hub = SimpleNamespace(HfApi=Offline, snapshot_download=no_cache)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
     with pytest.raises(ic.RevisionError, match="refusing to run unpinned.*offline.*not cached"):
         ic.resolve_commit("org/model")
 
