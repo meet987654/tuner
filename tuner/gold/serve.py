@@ -156,6 +156,13 @@ class Handler(BaseHTTPRequestHandler):
         self._send(HTTPStatus.PARTIAL_CONTENT, data[start : end + 1], content_type, headers)
 
     def do_POST(self) -> None:
+        length = self.headers.get("Content-Length", "")
+        if not length.isdecimal() or int(length) > MAX_BODY:
+            self._error(HTTPStatus.BAD_REQUEST, "bad Content-Length")
+            return
+        # Read the body even if the request is refused below: closing a socket with unread
+        # data resets the connection on Windows, and the client may never see the answer.
+        body = self.rfile.read(int(length))
         if not self._is_local():
             return
         if self.path != "/api/save":
@@ -164,12 +171,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             self._error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send JSON")
             return
-        length = self.headers.get("Content-Length", "")
-        if not length.isdecimal() or int(length) > MAX_BODY:
-            self._error(HTTPStatus.BAD_REQUEST, "bad Content-Length")
-            return
         try:
-            req = SaveRequest.model_validate_json(self.rfile.read(int(length)))
+            req = SaveRequest.model_validate_json(body)
         except ValidationError:
             self._error(HTTPStatus.BAD_REQUEST, "bad save request")
             return
