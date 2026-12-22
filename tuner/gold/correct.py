@@ -9,20 +9,22 @@ import json
 import os
 import threading
 import time
+import unicodedata
 import uuid
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 from tuner.bench.cache import ResultCache, audio_sha256, cache_key
-from tuner.gold.schema import GOLD_NAME, GoldUtterance
+from tuner.gold.schema import GOLD_NAME, Entity, GoldUtterance
 from tuner.jsonl import read_jsonl
 
 REPLACE_TRIES = 6
 
 
 class StaleTextError(ValueError):
-    """The clip's text in the file is no longer what the editor started from."""
+    """The clip's text or tags in the file are no longer what the editor started from."""
 
 
 class LostEntitiesError(ValueError):
@@ -60,18 +62,67 @@ def clean_text(text: str) -> str:
     return " ".join(line.strip() for line in text.splitlines() if line.strip())
 
 
+def _in_word(char: str) -> bool:
+    # Marks and joiners count: a matra or virama is part of the Devanagari word it follows.
+    return unicodedata.category(char)[0] in "LMN" or char in "\u200c\u200d"
+
+
+def occurrences(span: str, text: str) -> int:
+    """How often span appears in text as whole words: "40000" is not in "400001"."""
+    count, start = 0, text.find(span) if span else -1
+    while start >= 0:
+        end = start + len(span)
+        cut_before = start > 0 and _in_word(text[start - 1]) and _in_word(span[0])
+        cut_after = end < len(text) and _in_word(text[end]) and _in_word(span[-1])
+        whole = not cut_before and not cut_after
+        count += whole
+        start = text.find(span, end if whole else start + 1)
+    return count
+
+
+def check_entities(
+    entities: Sequence[Entity], text: str, *, drop_lost: bool = False
+) -> list[Entity]:
+    """The entities, tidied, once each one is known to match words in text.
+
+    Raises LostEntitiesError for entities not in the text (or leaves them out with
+    drop_lost), and ValueError when one span is tagged more often than it is said.
+    """
+    tidy = [
+        Entity(
+            type=e.type, text=clean_text(e.text) or e.text, value=(e.value or "").strip() or None
+        )
+        for e in entities
+    ]
+    lost = [e.text for e in tidy if not occurrences(e.text, text)]
+    if lost and not drop_lost:
+        raise LostEntitiesError(lost)
+    kept = [e for e in tidy if occurrences(e.text, text)]
+    for span, tagged in Counter(e.text for e in kept).items():
+        said = occurrences(span, text)
+        if tagged > said:
+            raise ValueError(f'"{span}" has {tagged} tags but is in the text {said}x')
+    return kept
+
+
 def corrected(
-    utterance: GoldUtterance, text: str, now: datetime, *, drop_entities: bool = False
+    utterance: GoldUtterance,
+    text: str,
+    now: datetime,
+    *,
+    entities: Sequence[Entity] | None = None,
+    drop_entities: bool = False,
 ) -> GoldUtterance:
-    """The utterance with its new text, marked corrected. The first text is kept for good."""
+    """The utterance with its new text and entities (None keeps the ones it has), marked
+    corrected. The first text is kept for good."""
     text = clean_text(text)
     if not text:
         raise ValueError("the reference text is empty")
-    lost = [e.text for e in utterance.tags.entities if e.text not in text]
-    if lost and not drop_entities:
-        raise LostEntitiesError(lost)
+    if entities is None:
+        entities = utterance.tags.entities
+    kept = check_entities(entities, text, drop_lost=drop_entities)
     data = utterance.model_dump()
-    data["tags"]["entities"] = [e for e in data["tags"]["entities"] if e["text"] in text]
+    data["tags"]["entities"] = [e.model_dump() for e in kept]
     original = utterance.original_text
     data |= {
         "reference_text": text,
@@ -107,16 +158,30 @@ class GoldStore:
         return self.path.parent / utterance.audio_path
 
     def save(
-        self, clip_id: str, text: str, *, base_text: str, drop_entities: bool = False
+        self,
+        clip_id: str,
+        text: str,
+        *,
+        base_text: str,
+        entities: Sequence[Entity] | None = None,
+        base_entities: Sequence[Entity] | None = None,
+        drop_entities: bool = False,
     ) -> GoldUtterance:
-        """Save new text for one clip. base_text is the text the editor started from."""
+        """Save new text, and new entities if given, for one clip.
+
+        base_text and base_entities are what the editor started from.
+        """
         with self._lock:
             current = next((u for u in self._read() if u.id == clip_id), None)
             if current is None:
                 raise KeyError(clip_id)
-            if current.reference_text != base_text:
+            if current.reference_text != base_text or (
+                base_entities is not None and current.tags.entities != list(base_entities)
+            ):
                 raise StaleTextError("this clip was changed elsewhere; reload the page")
-            updated = corrected(current, text, datetime.now(UTC), drop_entities=drop_entities)
+            updated = corrected(
+                current, text, datetime.now(UTC), entities=entities, drop_entities=drop_entities
+            )
             lines = self.path.read_bytes().splitlines(keepends=True)
             for i, line in enumerate(lines):
                 if line.strip() and json.loads(line)["id"] == clip_id:

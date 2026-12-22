@@ -28,7 +28,7 @@ tuner ingest ./clips --out data/ --no-segment --redact
 # Pick 300 utterances for the gold set, keeping the language and quality mix
 tuner gold init data/ --sample 300 --stratify lang,quality
 
-# Correct the references in the browser (127.0.0.1 only), with one system's output alongside
+# Correct the references and tag entities in the browser (127.0.0.1 only), with one system's output alongside
 tuner gold serve data/gold
 tuner gold serve data/gold --run runs/my-run --system whisper-small
 

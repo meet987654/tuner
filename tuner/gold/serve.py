@@ -7,7 +7,7 @@ neither read the calls nor write to the gold set.
 - GET  /            the page
 - GET  /api/clips   every clip, with the chosen system's output if there is one
 - GET  /audio?id=   one clip's audio, read from where it is; supports seeking (Range)
-- POST /api/save    {"id", "text", "base_text", "drop_entities"}
+- POST /api/save    {"id", "text", "base_text", "entities", "base_entities", "drop_entities"}
 """
 
 import json
@@ -22,7 +22,8 @@ from urllib.parse import parse_qs, urlsplit
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from tuner.gold.correct import GoldStore, LostEntitiesError, StaleTextError
-from tuner.gold.schema import GoldUtterance
+from tuner.gold.hinglish import DIGIT_VALUE_TYPES
+from tuner.gold.schema import Entity, EntityType, GoldUtterance
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).with_name("page.html")
@@ -42,6 +43,8 @@ class SaveRequest(BaseModel):
     id: str
     text: str
     base_text: str
+    entities: list[Entity] | None = None  # None leaves the tags alone
+    base_entities: list[Entity] | None = None
     drop_entities: bool = False
 
 
@@ -122,7 +125,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(HTTPStatus.OK, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif url.path == "/api/clips":
                 clips = [self.server.clip(u) for u in self.server.store.load()]
-                self._json(HTTPStatus.OK, {"system": self.server.system, "clips": clips})
+                data = {
+                    "system": self.server.system,
+                    "entity_types": [t.value for t in EntityType],
+                    "digit_types": sorted(t.value for t in DIGIT_VALUE_TYPES),
+                    "clips": clips,
+                }
+                self._json(HTTPStatus.OK, data)
             elif url.path == "/audio":
                 self._audio(parse_qs(url.query).get("id", [""])[0])
             else:
@@ -178,7 +187,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             saved = self.server.store.save(
-                req.id, req.text, base_text=req.base_text, drop_entities=req.drop_entities
+                req.id,
+                req.text,
+                base_text=req.base_text,
+                entities=req.entities,
+                base_entities=req.base_entities,
+                drop_entities=req.drop_entities,
             )
         except KeyError:
             self._error(HTTPStatus.NOT_FOUND, "this clip is no longer in the gold set")

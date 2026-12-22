@@ -8,10 +8,10 @@
 <style>
 :root { color-scheme: light dark;
   --bg: #f5f7f6; --panel: #ffffff; --ink: #17211d; --dim: #56645d; --line: #ccd5d0;
-  --accent: #0b6b4f; --on-accent: #ffffff; --pick: #dcece5; --bad: #a92a1c; }
+  --accent: #0b6b4f; --on-accent: #ffffff; --pick: #dcece5; --bad: #a92a1c; --mark: #ffe08a; }
 @media (prefers-color-scheme: dark) { :root {
   --bg: #121715; --panel: #1b221f; --ink: #e7eeea; --dim: #a0afa7; --line: #37423d;
-  --accent: #6fd0ab; --on-accent: #0c1f18; --pick: #24382f; --bad: #ff9a8b; } }
+  --accent: #6fd0ab; --on-accent: #0c1f18; --pick: #24382f; --bad: #ff9a8b; --mark: #6b5310; } }
 * { box-sizing: border-box; }
 /* Local fonts only: this page shows private calls, so it loads nothing from the internet. */
 body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 300px 1fr;
@@ -35,10 +35,28 @@ audio { display: block; width: 100%; margin: 16px 0; }
 .texts { display: flex; flex-wrap: wrap; gap: 16px; }
 .texts > div { flex: 1 1 320px; min-width: 0; }
 label, .label { display: block; margin-bottom: 4px; font-weight: 600; }
-textarea, #hyp { width: 100%; min-height: 150px; padding: 10px 12px; font: inherit;
+#text, #marks, #hyp { width: 100%; min-height: 150px; padding: 10px 12px; font: inherit;
   font-size: 19px; line-height: 1.7; border: 1px solid var(--line); border-radius: 6px;
   background: var(--panel); color: inherit; }
-textarea { display: block; resize: vertical; border-color: var(--dim); }
+/* The textarea lies over #marks, which holds the same text and paints the highlights. */
+#field { position: relative; }
+#text, #marks { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; }
+#text { position: absolute; inset: 0; height: 100%; resize: none; overflow: hidden;
+  background: none; border-color: var(--dim); }
+#marks { color: transparent; }
+mark { background: var(--mark); color: inherit; border-radius: 3px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0 8px; }
+.bar strong { margin-right: 8px; }
+.bar button, #tag-list button { padding: 4px 10px; }
+#tag-list { margin: 0; padding: 0; list-style: none; }
+#tag-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 6px 0; border-top: 1px solid var(--line); }
+#tag-list .span { flex: 1 1 160px; min-width: 0; font-size: 17px; overflow-wrap: anywhere; }
+#tag-list .note { flex-basis: 100%; color: var(--bad); font-size: 13px; }
+#tag-list .note.soft { color: var(--dim); }
+select, input { font: inherit; color: inherit; background: var(--panel); padding: 4px 8px;
+  border: 1px solid var(--dim); border-radius: 6px; }
+input { width: 150px; }
 #hyp { background: none; overflow-wrap: anywhere; }
 #actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }
 button { font: inherit; color: inherit; cursor: pointer; padding: 8px 16px;
@@ -71,7 +89,10 @@ kbd { font: inherit; font-weight: 600; }
     <div class="texts">
       <div>
         <label for="text">Reference text</label>
-        <textarea id="text" dir="auto" spellcheck="false" autocomplete="off"></textarea>
+        <div id="field">
+          <div id="marks" dir="auto" aria-hidden="true"></div>
+          <textarea id="text" dir="auto" spellcheck="false" autocomplete="off"></textarea>
+        </div>
       </div>
       <div id="hyp-box" hidden>
         <div class="label" id="hyp-label"></div>
@@ -79,13 +100,19 @@ kbd { font: inherit; font-weight: 600; }
       </div>
     </div>
     <p id="original" class="dim" dir="auto"></p>
+    <div class="bar" id="tag-bar">
+      <strong id="tag-count"></strong>
+      <span class="dim">Select words above, then:</span>
+    </div>
+    <ul id="tag-list" aria-label="Tags"></ul>
     <div id="actions">
       <button id="save" class="main">Save</button>
       <button id="skip">Skip</button>
       <button id="next">Next</button>
     </div>
     <p class="dim"><kbd>Ctrl+Enter</kbd> save and next · <kbd>Ctrl+S</kbd> save ·
-      <kbd>Alt+K</kbd> skip · <kbd>Alt+N</kbd> next · <kbd>Alt+P</kbd> play or pause</p>
+      <kbd>Alt+K</kbd> skip · <kbd>Alt+N</kbd> next · <kbd>Alt+P</kbd> play or pause ·
+      <kbd>Alt+1</kbd> to <kbd>Alt+6</kbd> tag the selected words</p>
   </div>
   <p id="message" role="status"></p>
 </main>
@@ -94,9 +121,12 @@ kbd { font: inherit; font-weight: 600; }
 const $ = (id) => document.getElementById(id);
 const skipped = new Set();  // this visit only, never written to the file
 let clips = [], rows = [], system = null, at = -1, busy = false;
+let tags = [], entityTypes = [], digitTypes = [];  // tags: the open clip's, as edited
 
 const isDone = (clip) => clip.status === "corrected";
-const isDirty = () => at >= 0 && $("text").value !== clips[at].reference_text;
+const isDirty = () => at >= 0 && ($("text").value !== clips[at].reference_text ||
+  JSON.stringify(tags) !== JSON.stringify(clips[at].tags.entities));
+const countTags = (n) => `${n} ${n === 1 ? "tag" : "tags"}`;
 
 function say(text, bad = false) {
   $("message").textContent = text;
@@ -114,7 +144,8 @@ function drawRow(i) {
   const clip = clips[i];
   const state = isDone(clip) ? "✓ corrected" : skipped.has(clip.id) ? "skipped" : "draft";
   rows[i].children[0].textContent = clip.reference_text || "(no text yet)";
-  rows[i].children[1].textContent = `${i + 1} · ${state}`;
+  rows[i].children[1].textContent =
+    `${i + 1} · ${state} · ${countTags(clip.tags.entities.length)}`;
 }
 
 function buildList() {
@@ -135,13 +166,173 @@ function buildList() {
 }
 
 function showDetails() {
-  const clip = clips[at], tags = clip.tags;
-  const entities = tags.entities.map((e) => `${e.type}: ${e.text}`);
+  const clip = clips[at];
   $("id").textContent = clip.id;
-  $("tags").textContent = [`language ${tags.language_mix}`, `audio ${tags.audio_quality}`,
-    ...tags.labels, ...entities].join(" · ");
+  $("tags").textContent = [`language ${clip.tags.language_mix}`,
+    `audio ${clip.tags.audio_quality}`, ...clip.tags.labels].join(" · ");
   const changed = clip.original_text != null && clip.original_text !== clip.reference_text;
   $("original").textContent = changed ? `Original: ${clip.original_text || "(empty)"}` : "";
+}
+
+// Same rule as occurrences() in correct.py: whole words only, and a Devanagari vowel sign
+// or joiner belongs to its word.
+const inWord = (c) => c !== undefined && /[\p{L}\p{M}\p{N}\u200c\u200d]/u.test(c);
+
+function findSpan(span, text) {
+  const starts = [];
+  for (let i = span ? text.indexOf(span) : -1; i >= 0;) {
+    const end = i + span.length;
+    const whole = !(inWord(text[i - 1]) && inWord(span[0])) &&
+      !(inWord(span.at(-1)) && inWord(text[end]));
+    if (whole) starts.push(i);
+    i = text.indexOf(span, whole ? end : i + 1);
+  }
+  return starts;
+}
+
+function drawMarks() {
+  const text = $("text").value, tagged = new Array(text.length).fill(false);
+  for (const tag of tags) {
+    for (const start of findSpan(tag.text, text)) {
+      tagged.fill(true, start, start + tag.text.length);
+    }
+  }
+  const parts = [];
+  for (let i = 0, j; i < text.length; i = j) {
+    for (j = i + 1; j < text.length && tagged[j] === tagged[i];) j++;
+    if (!tagged[i]) { parts.push(text.slice(i, j)); continue; }
+    const mark = document.createElement("mark");
+    mark.textContent = text.slice(i, j);
+    parts.push(mark);
+  }
+  $("marks").replaceChildren(...parts, "\u200b");  // keeps a last empty line its height
+}
+
+// The selection grown to whole words, without the punctuation around them.
+function selectedSpan() {
+  const box = $("text"), text = box.value;
+  let start = box.selectionStart, end = box.selectionEnd;
+  while (start < end && /\s/.test(text[start])) start++;
+  while (end > start && /\s/.test(text[end - 1])) end--;
+  if (start === end) return "";
+  while (start > 0 && !/\s/.test(text[start - 1])) start--;
+  while (end < text.length && !/\s/.test(text[end])) end++;
+  return text.slice(start, end).replace(/^["'“‘(\[{]+/, "")
+    .replace(/[.,;:!?।॥…"'”’)\]}]+$/, "");
+}
+
+// "₹2,50,000" -> "250000" for types that need digits; null when a person must work it out.
+function plainDigits(type, span) {
+  if (!digitTypes.includes(type)) return null;
+  const digits = span.replace(/[₹,\s-]/g, "")
+    .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966));
+  return /^[0-9]+$/.test(digits) ? digits : null;
+}
+
+function noteFor(tag) {
+  const said = findSpan(tag.text, $("text").value).length;
+  if (!said) return ["Not in the text any more. Select the right words and press Use selection.", false];
+  if (tags.filter((t) => t.text === tag.text).length > said) {
+    return ["Tagged more often than it is in the text.", false];
+  }
+  if (digitTypes.includes(tag.type) && !/^[0-9]+$/.test(tag.value ?? "")) {
+    return ["Add the value in digits, such as 250000 for dhai lakh.", true];
+  }
+  return ["", true];
+}
+
+function drawNotes() {
+  [...$("tag-list").children].forEach((li, i) => {
+    const [text, soft] = noteFor(tags[i]), note = li.lastChild;
+    note.textContent = text;
+    note.hidden = !text;
+    note.classList.toggle("soft", soft);
+  });
+  drawMarks();
+}
+
+function drawTags() {
+  $("tag-count").textContent = countTags(tags.length);
+  $("tag-list").replaceChildren(...tags.map((tag, i) => {
+    const li = document.createElement("li");
+    const type = document.createElement("select"), span = document.createElement("span");
+    const value = document.createElement("input"), note = document.createElement("span");
+    const use = document.createElement("button"), remove = document.createElement("button");
+    type.append(...entityTypes.map((t) => new Option(t, t)));
+    type.value = tag.type;
+    type.ariaLabel = `Type of ${tag.text}`;
+    type.onchange = () => {
+      tag.type = type.value;
+      tag.value ??= plainDigits(tag.type, tag.text);
+      value.value = tag.value ?? "";
+      drawNotes();
+    };
+    span.className = "span";
+    span.dir = "auto";
+    span.textContent = tag.text;
+    value.value = tag.value ?? "";
+    value.placeholder = "value (optional)";
+    value.ariaLabel = `Value of ${tag.text}`;
+    value.oninput = () => { tag.value = value.value.trim() || null; drawNotes(); };
+    use.textContent = "Use selection";
+    use.onclick = () => {
+      const text = selectedSpan();
+      if (!text) return say("Select the words in the reference text first.", true);
+      if (text !== tag.text) {
+        tag.text = text;
+        tag.value = plainDigits(tag.type, text);  // the old value was for the old words
+      }
+      say("");
+      drawTags();
+    };
+    remove.textContent = "Remove";
+    remove.ariaLabel = `Remove tag ${tag.text}`;
+    remove.onclick = () => { tags.splice(i, 1); drawTags(); $("text").focus(); };
+    for (const button of [use, remove]) button.onmousedown = keepSelection;
+    note.className = "note";
+    li.append(type, span, value, use, remove, note);
+    return li;
+  }));
+  drawNotes();
+}
+
+const keepSelection = (e) => e.preventDefault();  // focus stays in the text box
+
+function addTag(type) {
+  if (busy || at < 0) return;
+  const text = selectedSpan();
+  if (!text) return say("Select the words to tag in the reference text first.", true);
+  if (tags.filter((t) => t.text === text).length >= findSpan(text, $("text").value).length) {
+    return say(`"${text}" is already tagged. Change its type in the list.`, true);
+  }
+  tags.push({ type, text, value: plainDigits(type, text) });
+  say("");
+  drawTags();
+}
+
+function buildTagBar() {
+  entityTypes.forEach((type, i) => {
+    const button = document.createElement("button");
+    button.textContent = `+ ${type}`;
+    button.title = `Alt+${i + 1}`;
+    button.onmousedown = keepSelection;
+    button.onclick = () => addTag(type);
+    $("tag-bar").append(button);
+  });
+}
+
+function reset() {  // text and tags as last saved
+  $("text").value = clips[at].reference_text;
+  tags = structuredClone(clips[at].tags.entities);
+  drawTags();
+}
+
+function setBusy(on) {
+  busy = on;
+  for (const control of $("editor").querySelectorAll("button, select, input")) {
+    control.disabled = on;
+  }
+  $("text").readOnly = on;
 }
 
 function open(i) {
@@ -152,7 +343,7 @@ function open(i) {
   rows[i].scrollIntoView({ block: "nearest" });
   showDetails();
   $("audio").src = "/audio?id=" + encodeURIComponent(clip.id);
-  $("text").value = clip.reference_text;
+  reset();
   $("hyp-box").hidden = !system;
   if (system) {
     $("hyp-label").textContent = `Output of ${system}`;
@@ -183,16 +374,14 @@ async function send(clip, text, dropEntities) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id: clip.id, text, base_text: clip.reference_text,
-      drop_entities: dropEntities }),
+      entities: tags, base_entities: clip.tags.entities, drop_entities: dropEntities }),
   });
   return [response.ok, await response.json()];
 }
 
 async function save(thenNext) {
   if (busy || at < 0) return;
-  busy = true;
-  for (const id of ["save", "skip", "next"]) $(id).disabled = true;
-  $("text").readOnly = true;
+  setBusy(true);
   let saved = false;
   try {
     const text = $("text").value;
@@ -212,7 +401,7 @@ async function save(thenNext) {
     }
     clips[at] = data.clip;
     skipped.delete(data.clip.id);
-    $("text").value = data.clip.reference_text;
+    reset();
     drawRow(at);
     showDetails();
     showProgress();
@@ -221,9 +410,7 @@ async function save(thenNext) {
   } catch {
     say("Not saved: can't reach the server. Is tuner gold serve still running?", true);
   } finally {
-    busy = false;
-    for (const id of ["save", "skip", "next"]) $(id).disabled = false;
-    $("text").readOnly = false;
+    setBusy(false);
     $("text").focus();
   }
   if (saved && thenNext) goToDraft("Saved. ");
@@ -231,7 +418,7 @@ async function save(thenNext) {
 
 function skip() {
   if (busy || at < 0) return;
-  $("text").value = clips[at].reference_text;
+  reset();
   if (!isDone(clips[at])) skipped.add(clips[at].id);
   drawRow(at);
   goToDraft("");
@@ -243,6 +430,7 @@ function next() {
   else say("This is the last clip.");
 }
 
+$("text").oninput = () => { say(""); drawNotes(); };
 $("save").onclick = () => save(false);
 $("skip").onclick = skip;
 $("next").onclick = next;
@@ -257,6 +445,9 @@ document.addEventListener("keydown", (e) => {
   else if (alt && e.code === "KeyP") {
     action = () => $("audio").paused ? $("audio").play().catch(() => {}) : $("audio").pause();
   }
+  else if (alt && /^Digit[1-9]$/.test(e.code) && entityTypes[e.code.at(-1) - 1]) {
+    action = () => addTag(entityTypes[e.code.at(-1) - 1]);
+  }
   if (action) { e.preventDefault(); action(); }
 });
 $("audio").onerror = () => say("Can't play this clip's audio: file missing or unsupported.", true);
@@ -267,10 +458,11 @@ window.addEventListener("beforeunload", (e) => { if (isDirty()) e.preventDefault
     const response = await fetch("/api/clips");
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
-    ({ clips, system } = data);
+    ({ clips, system, entity_types: entityTypes, digit_types: digitTypes } = data);
     showProgress();
     if (!clips.length) return say("This gold set has no clips.");
     buildList();
+    buildTagBar();
     $("editor").hidden = false;
     open(Math.max(clips.findIndex((clip) => !isDone(clip)), 0));
   } catch (e) {

@@ -21,9 +21,11 @@ from tuner.gold.correct import (
     LostEntitiesError,
     StaleTextError,
     atomic_write,
+    check_entities,
     load_hypotheses,
+    occurrences,
 )
-from tuner.gold.schema import GoldUtterance
+from tuner.gold.schema import Entity, GoldUtterance
 from tuner.gold.serve import GoldServer, make_server, parse_range
 from tuner.jsonl import read_jsonl
 from tuner.normalize import normalize
@@ -142,6 +144,83 @@ def test_losing_a_tagged_entity_needs_consent(gold: Path) -> None:
     assert by_id(gold)["c2"].status == "draft"
     store.save("c2", new, base_text=HINGLISH, drop_entities=True)
     assert by_id(gold)["c2"].tags.entities == []
+
+
+# --- entity tags ---
+
+AMOUNT = Entity(type="amount", text="2.5 lakh", value="250000")
+
+
+@pytest.mark.parametrize(
+    ("span", "text", "count"),
+    [
+        ("2.5 lakh", HINGLISH, 1),
+        ("रवि", "रवि, रवि और रविवार", 2),  # not inside a longer word
+        ("राम", "रामा", 0),  # a vowel sign is part of the word
+        ("क", "क्\u200dष", 0),
+        ("40000", "pin 400001", 0),
+        ("400001", "pin 400001।", 1),
+        ("₹2,50,000", "कुल ₹2,50,000 दिए", 1),
+        ("Ravi", "ravi", 0),
+        ("Ravi Kumar", "naam Ravi Kumar hai", 1),
+        ("", "x", 0),
+    ],
+)
+def test_occurrences_are_whole_words_in_both_scripts(span: str, text: str, count: int) -> None:
+    assert occurrences(span, text) == count
+
+
+def test_check_entities_tidies_and_reports_lost_ones() -> None:
+    entities = [Entity(type="name", text="रवि", value=" "), Entity(type="pin", text="40000")]
+    with pytest.raises(LostEntitiesError) as e:
+        check_entities(entities, "रवि का pin 400001")
+    assert e.value.entities == ["40000"]
+    assert check_entities(entities, "रवि का pin 400001", drop_lost=True) == [
+        Entity(type="name", text="रवि")
+    ]
+
+
+def test_a_span_cannot_have_more_tags_than_it_is_said() -> None:
+    twice = [Entity(type="name", text="Ravi")] * 2
+    assert check_entities(twice, "Ravi, haan Ravi") == twice
+    with pytest.raises(ValueError, match='"Ravi" has 2 tags but is in the text 1x'):
+        check_entities(twice, "Ravi bol raha hoon")
+
+
+def test_add_change_and_remove_tags_round_trip(gold: Path) -> None:
+    store = GoldStore(gold)
+
+    def save(before: list[Entity], after: list[Entity]) -> list[Entity]:
+        store.save("c2", HINGLISH, base_text=HINGLISH, entities=after, base_entities=before)
+        return by_id(gold)["c2"].tags.entities
+
+    loan = Entity(type="name", text="loan")
+    added = save([AMOUNT], [AMOUNT, loan])
+    assert added == [AMOUNT, loan]
+    changed = save(added, [AMOUNT, Entity(type="id", text="loan")])
+    assert [e.type.value for e in changed] == ["amount", "id"]
+    moved = save(changed, [Entity(type="amount", text="2.5 lakh का", value="250000")])
+    assert [e.text for e in moved] == ["2.5 lakh का"]
+    assert save(moved, []) == []
+    assert '"entities":[]' in gold.read_text("utf-8").splitlines()[1]
+
+
+def test_new_tag_can_use_the_new_text(gold: Path) -> None:
+    name = Entity(type="name", text="रवि कुमार")
+    GoldStore(gold).save("c3", "मैं रवि कुमार", base_text="", entities=[name], base_entities=[])
+    assert by_id(gold)["c3"].tags.entities == [name]
+
+
+def test_tags_changed_elsewhere_are_not_overwritten(gold: Path) -> None:
+    before = gold.read_bytes()
+    with pytest.raises(StaleTextError):
+        GoldStore(gold).save("c2", HINGLISH, base_text=HINGLISH, entities=[], base_entities=[])
+    assert gold.read_bytes() == before
+
+
+def test_saving_text_alone_keeps_the_tags(gold: Path) -> None:
+    GoldStore(gold).save("c2", HINGLISH + " जी", base_text=HINGLISH)
+    assert by_id(gold)["c2"].tags.entities == [AMOUNT]
 
 
 # --- atomic write ---
@@ -277,6 +356,30 @@ def test_server_saves_an_edit_to_the_file(server: GoldServer, gold: Path) -> Non
     assert saved["c1"].original_text == "मुझे loan चाहिये"
     assert saved["c1"].corrected_at is not None
     assert saved["c2"].status == "draft"
+
+
+def test_server_saves_a_tag_to_the_file(server: GoldServer, gold: Path) -> None:
+    data = json.loads(request(server, "GET", "/api/clips")[2])
+    assert data["entity_types"] == ["amount", "phone", "pin", "date", "name", "id"]
+    assert data["digit_types"] == ["amount", "phone", "pin"]
+    old = data["clips"][1]["tags"]["entities"]
+    edit = {
+        "id": "c2",
+        "text": HINGLISH + ", रवि",
+        "base_text": HINGLISH,
+        "entities": [*old, {"type": "name", "text": "रवि", "value": None}],
+        "base_entities": old,
+    }
+    status, _, body = request(server, "POST", "/api/save", edit)
+    assert status == 200
+    assert len(json.loads(body)["clip"]["tags"]["entities"]) == 2
+    assert by_id(gold)["c2"].tags.entities == [AMOUNT, Entity(type="name", text="रवि")]
+
+    after = gold.read_bytes()
+    bad_type = edit | {"entities": [{"type": "email", "text": "रवि"}]}
+    assert request(server, "POST", "/api/save", bad_type)[0] == 400
+    assert request(server, "POST", "/api/save", edit)[0] == 409  # started from old text
+    assert gold.read_bytes() == after
 
 
 def test_audio_is_served_with_ranges(server: GoldServer, gold: Path) -> None:

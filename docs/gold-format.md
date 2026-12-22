@@ -96,8 +96,8 @@ is Tuner's headline metric, so tag every one you hear.
    same mix of language and audio quality as the whole set, and writes them as `draft` lines
    to `data/gold/gold.jsonl`. The same `--seed` always picks the same clips.
 3. A person listens to each clip, fixes `reference_text`, the tags and the entities, and sets
-   `status` to `corrected`. Use the correction page for the text (below); edit tags and
-   entities in the file.
+   `status` to `corrected`. Use the correction page (below) for the text and entities;
+   edit `language_mix` and `audio_quality` in the file.
 
 `gold init` refuses to overwrite an existing `gold.jsonl`, because that file holds human
 work. Use `--force` only when you mean to start over.
@@ -114,12 +114,27 @@ it). Only this computer can reach it, and audio is read from where it already is
 - **Next** goes to the next clip in the file, corrected or not.
 - Keys: Ctrl+Enter saves and goes to the next uncorrected clip, Ctrl+S saves, Alt+K skips,
   Alt+N is Next, Alt+P plays or pauses.
-- If an edit removes the exact text of a tagged entity, the page asks before it drops that
-  tag. The page can't add or change tags, so check them in the file.
+- If an edit removes the words of a tagged entity, the page asks before it drops that tag.
+- The page can't change `language_mix` or `audio_quality`, so check those in the file.
 - Text is stored as typed, in Devanagari, Roman or both. Only line breaks and spaces at the
   ends are cleaned up; the normalizer runs at scoring time, not here.
 - Each save replaces the file in one step, so a crash can't leave it half written. If the
   clip was changed elsewhere since the page loaded it, the save is refused.
+
+### Tagging entities
+
+1. Select the words in the reference text, by dragging or double-clicking. A partial
+   selection grows to whole words and leaves off punctuation around them.
+2. Press the button for the type (`+ amount`, `+ name`, ...), or Alt+1 to Alt+6 in the same
+   order. The words are highlighted and the tag joins the list.
+3. For `amount`, `phone` and `pin`, check the value. Plain digits are filled in for you
+   ("₹2,50,000" gives `250000`); for spoken forms such as "dhai lakh", type it yourself.
+4. In the list, change the type, press **Use selection** to point the tag at other words, or
+   press **Remove**. Nothing is written until you save the clip.
+
+On save, every tag must match whole words in the text: "40000" doesn't match "400001". The
+file stores a tag's words but not their position, so if the words are said twice, both
+places are highlighted. Tag them twice only if you want both to count.
 
 To see one system's output next to the reference, add `--run runs/my-run --system NAME`.
 Run folders hold text only for each system's worst examples; the rest comes from the local
