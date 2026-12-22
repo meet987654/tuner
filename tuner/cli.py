@@ -6,18 +6,12 @@ from typing import Annotated
 
 import typer
 
-NOT_IMPLEMENTED = "not implemented yet"
-
 
 class VadChoice(StrEnum):
     auto = "auto"
     silero = "silero"
     energy = "energy"
 
-
-# Stubs accept and ignore any arguments, so documented invocations like
-# `tuner bench --config configs/bench.yaml` already run and exit 0.
-STUB_SETTINGS = {"allow_extra_args": True, "ignore_unknown_options": True}
 
 app = typer.Typer(
     help="Benchmark ASR vendors on your own Indian call audio.",
@@ -134,10 +128,52 @@ def gold_init(
         typer.echo(f"  {stratum}: {count}")
 
 
-@gold_app.command("serve", context_settings=STUB_SETTINGS)
-def gold_serve(ctx: typer.Context) -> None:
-    """Serve the gold-set correction page."""
-    typer.echo(NOT_IMPLEMENTED)
+@gold_app.command("serve")
+def gold_serve(
+    gold: Annotated[
+        Path, typer.Argument(exists=True, help="gold.jsonl, or the folder that holds it.")
+    ],
+    port: Annotated[int, typer.Option(min=0, max=65535, help="Port; 0 picks a free one.")] = 8765,
+    run: Annotated[
+        Path | None,
+        typer.Option(exists=True, file_okay=False, help="Run folder to show one system from."),
+    ] = None,
+    system: Annotated[
+        str | None, typer.Option("--system", "-s", help="System in --run whose output to show.")
+    ] = None,
+    cache: Annotated[Path, typer.Option(help="Transcription cache the run used.")] = Path(
+        "data/cache/asr_cache.sqlite"
+    ),
+) -> None:
+    """Serve the gold-set correction page on 127.0.0.1: listen, fix the text, save.
+
+    With --run and --system, one system's output is shown next to the reference. Run
+    folders keep only the worst examples; the rest is looked up in the cache.
+    """
+    from tuner.gold.correct import GoldStore, load_hypotheses
+    from tuner.gold.serve import make_server
+
+    if (run is None) != (system is None):
+        raise typer.BadParameter("--run and --system go together")
+    try:
+        store = GoldStore(gold)
+        clips = store.load()
+        hypotheses = None
+        if run is not None and system is not None:
+            hypotheses = load_hypotheses(run, system, clips, store.audio_path, cache)
+            typer.echo(f"{system}: output found for {len(hypotheses)} of {len(clips)} clips")
+        server = make_server(store, port, system=system, hypotheses=hypotheses)
+    except (OSError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    typer.echo(f"{len(clips)} clips from {store.path}")
+    typer.echo(f"open http://127.0.0.1:{server.server_port}/ (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        typer.echo("stopped")
+    finally:
+        server.server_close()
 
 
 class ReportFormat(StrEnum):

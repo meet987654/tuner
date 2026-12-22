@@ -1,7 +1,6 @@
-import pytest
 from typer.testing import CliRunner
 
-from tuner.cli import NOT_IMPLEMENTED, app
+from tuner.cli import app
 
 runner = CliRunner()
 
@@ -18,15 +17,3 @@ def test_gold_help_lists_subcommands() -> None:
     assert result.exit_code == 0
     for command in ("init", "serve"):
         assert command in result.output
-
-
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["gold", "serve", "data/gold"],
-    ],
-)
-def test_stubs_print_not_implemented_and_exit_zero(args: list[str]) -> None:
-    result = runner.invoke(app, args)
-    assert result.exit_code == 0
-    assert NOT_IMPLEMENTED in result.output

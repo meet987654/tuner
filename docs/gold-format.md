@@ -49,6 +49,8 @@ Devanagari is stored as-is. Both files are plain text, easy to diff and fine to 
 | `tags.entities` | The words that matter most to a call flow (see below). |
 | `tags.labels` | Flags copied from ingest: `short` (under 2 s) and `telephony` (passed through 8 kHz with `--telephony`). |
 | `status` | `draft` (machine-made, not yet checked) or `corrected` (a human checked the text and tags). |
+| `original_text` | Optional. The `reference_text` from before the first save in `tuner gold serve`. Later saves don't change it. |
+| `corrected_at` | Optional. UTC time of the last save in `tuner gold serve`, such as `2026-12-22T09:30:00Z`. |
 
 ## Entities
 
@@ -94,10 +96,35 @@ is Tuner's headline metric, so tag every one you hear.
    same mix of language and audio quality as the whole set, and writes them as `draft` lines
    to `data/gold/gold.jsonl`. The same `--seed` always picks the same clips.
 3. A person listens to each clip, fixes `reference_text`, the tags and the entities, and sets
-   `status` to `corrected`.
+   `status` to `corrected`. Use the correction page for the text (below); edit tags and
+   entities in the file.
 
 `gold init` refuses to overwrite an existing `gold.jsonl`, because that file holds human
 work. Use `--force` only when you mean to start over.
+
+## The correction page
+
+`tuner gold serve data/gold` opens the set at <http://127.0.0.1:8765/> (`--port` changes
+it). Only this computer can reach it, and audio is read from where it already is.
+
+- **Save** writes the text to `gold.jsonl`, sets `status` to `corrected`, stamps
+  `corrected_at`, and keeps the first version in `original_text`. Save a clip even when its
+  text was already right: that is how it gets marked as checked.
+- **Skip** drops unsaved edits and goes to the next uncorrected clip. Nothing is written.
+- **Next** goes to the next clip in the file, corrected or not.
+- Keys: Ctrl+Enter saves and goes to the next uncorrected clip, Ctrl+S saves, Alt+K skips,
+  Alt+N is Next, Alt+P plays or pauses.
+- If an edit removes the exact text of a tagged entity, the page asks before it drops that
+  tag. The page can't add or change tags, so check them in the file.
+- Text is stored as typed, in Devanagari, Roman or both. Only line breaks and spaces at the
+  ends are cleaned up; the normalizer runs at scoring time, not here.
+- Each save replaces the file in one step, so a crash can't leave it half written. If the
+  clip was changed elsewhere since the page loaded it, the save is refused.
+
+To see one system's output next to the reference, add `--run runs/my-run --system NAME`.
+Run folders hold text only for each system's worst examples; the rest comes from the local
+cache (`--cache`). Clips found in neither show no output. Trust your ears first: copying a
+system's output into the reference makes that system look better than it is.
 
 ## Tags that `gold init` guesses
 

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuner: correct references</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark;
+  --bg: #f5f7f6; --panel: #ffffff; --ink: #17211d; --dim: #56645d; --line: #ccd5d0;
+  --accent: #0b6b4f; --on-accent: #ffffff; --pick: #dcece5; --bad: #a92a1c; }
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #121715; --panel: #1b221f; --ink: #e7eeea; --dim: #a0afa7; --line: #37423d;
+  --accent: #6fd0ab; --on-accent: #0c1f18; --pick: #24382f; --bad: #ff9a8b; } }
+* { box-sizing: border-box; }
+/* Local fonts only: this page shows private calls, so it loads nothing from the internet. */
+body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 300px 1fr;
+  background: var(--bg); color: var(--ink);
+  font: 15px/1.5 "Segoe UI", "Noto Sans", "Nirmala UI", "Noto Sans Devanagari", sans-serif; }
+header { grid-column: 1 / -1; display: flex; gap: 16px; align-items: center;
+  padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header strong { font-variant-numeric: tabular-nums; }
+progress { flex: 1; max-width: 320px; height: 8px; accent-color: var(--accent); }
+#list { margin: 0; padding: 0; list-style: none; overflow-y: auto;
+  border-right: 1px solid var(--line); }
+#list button { display: block; width: 100%; padding: 8px 20px; border: 0; border-radius: 0;
+  border-bottom: 1px solid var(--line); background: none; text-align: left; }
+#list button[aria-current=true] { background: var(--pick); }
+#list span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .state, .dim { color: var(--dim); font-size: 13px; }
+main { overflow-y: auto; padding: 20px 28px; }
+main > * { max-width: 860px; }
+h1 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+audio { display: block; width: 100%; margin: 16px 0; }
+.texts { display: flex; flex-wrap: wrap; gap: 16px; }
+.texts > div { flex: 1 1 320px; min-width: 0; }
+label, .label { display: block; margin-bottom: 4px; font-weight: 600; }
+textarea, #hyp { width: 100%; min-height: 150px; padding: 10px 12px; font: inherit;
+  font-size: 19px; line-height: 1.7; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: inherit; }
+textarea { display: block; resize: vertical; border-color: var(--dim); }
+#hyp { background: none; overflow-wrap: anywhere; }
+#actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }
+button { font: inherit; color: inherit; cursor: pointer; padding: 8px 16px;
+  border: 1px solid var(--dim); border-radius: 6px; background: var(--panel); }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#list button:focus-visible { outline-offset: -2px; }
+#message { min-height: 1.5em; margin: 0; }
+#message.bad { color: var(--bad); }
+kbd { font: inherit; font-weight: 600; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  body { grid-template: auto 28vh 1fr / 1fr; }
+  #list { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<header>
+  <strong id="count">Loading…</strong>
+  <progress id="bar" value="0" max="1" aria-label="Clips corrected"></progress>
+</header>
+<ul id="list" aria-label="Clips"></ul>
+<main>
+  <div id="editor" hidden>
+    <h1 id="id"></h1>
+    <div id="tags" class="dim"></div>
+    <audio id="audio" controls preload="auto"></audio>
+    <div class="texts">
+      <div>
+        <label for="text">Reference text</label>
+        <textarea id="text" dir="auto" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div id="hyp-box" hidden>
+        <div class="label" id="hyp-label"></div>
+        <div id="hyp" dir="auto"></div>
+      </div>
+    </div>
+    <p id="original" class="dim" dir="auto"></p>
+    <div id="actions">
+      <button id="save" class="main">Save</button>
+      <button id="skip">Skip</button>
+      <button id="next">Next</button>
+    </div>
+    <p class="dim"><kbd>Ctrl+Enter</kbd> save and next · <kbd>Ctrl+S</kbd> save ·
+      <kbd>Alt+K</kbd> skip · <kbd>Alt+N</kbd> next · <kbd>Alt+P</kbd> play or pause</p>
+  </div>
+  <p id="message" role="status"></p>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const skipped = new Set();  // this visit only, never written to the file
+let clips = [], rows = [], system = null, at = -1, busy = false;
+
+const isDone = (clip) => clip.status === "corrected";
+const isDirty = () => at >= 0 && $("text").value !== clips[at].reference_text;
+
+function say(text, bad = false) {
+  $("message").textContent = text;
+  $("message").className = bad ? "bad" : "";
+}
+
+function showProgress() {
+  const done = clips.filter(isDone).length;
+  $("count").textContent = `${done} / ${clips.length} corrected`;
+  $("bar").max = clips.length || 1;
+  $("bar").value = done;
+}
+
+function drawRow(i) {
+  const clip = clips[i];
+  const state = isDone(clip) ? "✓ corrected" : skipped.has(clip.id) ? "skipped" : "draft";
+  rows[i].children[0].textContent = clip.reference_text || "(no text yet)";
+  rows[i].children[1].textContent = `${i + 1} · ${state}`;
+}
+
+function buildList() {
+  rows = clips.map((clip, i) => {
+    const row = document.createElement("button");
+    const text = document.createElement("span"), state = document.createElement("span");
+    text.dir = "auto";
+    state.className = "state";
+    row.append(text, state);
+    row.title = clip.id;
+    row.onclick = () => { if (mayLeave()) open(i); };
+    const li = document.createElement("li");
+    li.append(row);
+    $("list").append(li);
+    return row;
+  });
+  clips.forEach((_, i) => drawRow(i));
+}
+
+function showDetails() {
+  const clip = clips[at], tags = clip.tags;
+  const entities = tags.entities.map((e) => `${e.type}: ${e.text}`);
+  $("id").textContent = clip.id;
+  $("tags").textContent = [`language ${tags.language_mix}`, `audio ${tags.audio_quality}`,
+    ...tags.labels, ...entities].join(" · ");
+  const changed = clip.original_text != null && clip.original_text !== clip.reference_text;
+  $("original").textContent = changed ? `Original: ${clip.original_text || "(empty)"}` : "";
+}
+
+function open(i) {
+  if (at >= 0) rows[at].removeAttribute("aria-current");
+  at = i;
+  const clip = clips[i];
+  rows[i].setAttribute("aria-current", "true");
+  rows[i].scrollIntoView({ block: "nearest" });
+  showDetails();
+  $("audio").src = "/audio?id=" + encodeURIComponent(clip.id);
+  $("text").value = clip.reference_text;
+  $("hyp-box").hidden = !system;
+  if (system) {
+    $("hyp-label").textContent = `Output of ${system}`;
+    $("hyp").textContent = clip.hypothesis === null ? "(not found for this clip)"
+      : clip.hypothesis || "(empty output)";
+  }
+  say("");
+  $("text").focus();
+}
+
+const mayLeave = () => !busy && (!isDirty() || confirm("Leave without saving your changes?"));
+
+function nextDraft() {
+  const order = clips.map((_, k) => (at + 1 + k) % clips.length).filter((i) => i !== at);
+  const open_ = order.filter((i) => !isDone(clips[i]));
+  return open_.find((i) => !skipped.has(clips[i].id)) ?? open_[0] ?? -1;
+}
+
+function goToDraft(prefix) {
+  const i = nextDraft();
+  if (i >= 0) open(i);
+  else say(clips.every(isDone) ? `${prefix}Every clip is corrected.`
+    : `${prefix}No other clip left to correct.`);
+}
+
+async function send(clip, text, dropEntities) {
+  const response = await fetch("/api/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: clip.id, text, base_text: clip.reference_text,
+      drop_entities: dropEntities }),
+  });
+  return [response.ok, await response.json()];
+}
+
+async function save(thenNext) {
+  if (busy || at < 0) return;
+  busy = true;
+  for (const id of ["save", "skip", "next"]) $(id).disabled = true;
+  $("text").readOnly = true;
+  let saved = false;
+  try {
+    const text = $("text").value;
+    let [ok, data] = await send(clips[at], text, false);
+    if (!ok && data.lost_entities) {
+      const lost = data.lost_entities.join(", ");
+      if (!confirm(`Your text no longer contains these tagged entities: ${lost}.\n\n` +
+        "Remove these tags and save?")) {
+        say("Not saved.", true);
+        return;
+      }
+      [ok, data] = await send(clips[at], text, true);
+    }
+    if (!ok) {
+      say(`Not saved: ${data.error}`, true);
+      return;
+    }
+    clips[at] = data.clip;
+    skipped.delete(data.clip.id);
+    $("text").value = data.clip.reference_text;
+    drawRow(at);
+    showDetails();
+    showProgress();
+    say("Saved.");
+    saved = true;
+  } catch {
+    say("Not saved: can't reach the server. Is tuner gold serve still running?", true);
+  } finally {
+    busy = false;
+    for (const id of ["save", "skip", "next"]) $(id).disabled = false;
+    $("text").readOnly = false;
+    $("text").focus();
+  }
+  if (saved && thenNext) goToDraft("Saved. ");
+}
+
+function skip() {
+  if (busy || at < 0) return;
+  $("text").value = clips[at].reference_text;
+  if (!isDone(clips[at])) skipped.add(clips[at].id);
+  drawRow(at);
+  goToDraft("");
+}
+
+function next() {
+  if (at < 0 || !mayLeave()) return;
+  if (at + 1 < clips.length) open(at + 1);
+  else say("This is the last clip.");
+}
+
+$("save").onclick = () => save(false);
+$("skip").onclick = skip;
+$("next").onclick = next;
+document.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.repeat) return;
+  const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey, alt = e.altKey && !e.ctrlKey;
+  let action = null;
+  if (ctrl && e.key === "Enter") action = () => save(true);
+  else if (ctrl && e.code === "KeyS") action = () => save(false);
+  else if (alt && e.code === "KeyK") action = skip;
+  else if (alt && e.code === "KeyN") action = next;
+  else if (alt && e.code === "KeyP") {
+    action = () => $("audio").paused ? $("audio").play().catch(() => {}) : $("audio").pause();
+  }
+  if (action) { e.preventDefault(); action(); }
+});
+$("audio").onerror = () => say("Can't play this clip's audio: file missing or unsupported.", true);
+window.addEventListener("beforeunload", (e) => { if (isDirty()) e.preventDefault(); });
+
+(async () => {
+  try {
+    const response = await fetch("/api/clips");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    ({ clips, system } = data);
+    showProgress();
+    if (!clips.length) return say("This gold set has no clips.");
+    buildList();
+    $("editor").hidden = false;
+    open(Math.max(clips.findIndex((clip) => !isDone(clip)), 0));
+  } catch (e) {
+    $("count").textContent = "Could not load";
+    say(`Could not load the gold set: ${e.message}`, true);
+  }
+})();
+</script>
+</body>
+</html>

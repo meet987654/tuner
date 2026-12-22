@@ -28,6 +28,10 @@ tuner ingest ./clips --out data/ --no-segment --redact
 # Pick 300 utterances for the gold set, keeping the language and quality mix
 tuner gold init data/ --sample 300 --stratify lang,quality
 
+# Correct the references in the browser (127.0.0.1 only), with one system's output alongside
+tuner gold serve data/gold
+tuner gold serve data/gold --run runs/my-run --system whisper-small
+
 # Benchmark every system in the config; systems without an API key are skipped
 tuner bench --config configs/bench.yaml
 tuner report runs/kathbath-hindi-demo --format html   # or --format md
@@ -218,5 +222,5 @@ the dataset paper lists CC0. See [docs/demo-data.md](docs/demo-data.md).
 ## Status: P3 and P5 done
 
 Ingest, the gold-set format, the Indian normalizer and scorer, five adapters, `bench`,
-`report` and the shadow proxy work. `gold serve` still prints "not implemented yet";
-fine-tuning (P4) has not started. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+`report`, the `gold serve` correction page and the shadow proxy work. Fine-tuning
+(P4) has not started. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
