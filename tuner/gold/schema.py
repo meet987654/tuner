@@ -1,9 +1,17 @@
 """Gold-set format: human-checked reference transcripts with tags. See docs/gold-format.md."""
 
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 GOLD_NAME = "gold.jsonl"
 
@@ -61,6 +69,21 @@ class GoldUtterance(BaseModel):
     reference_text: str = ""
     tags: Tags = Field(default_factory=Tags)
     status: Literal["draft", "corrected"] = "draft"
+    original_text: str | None = Field(
+        default=None, description="reference_text before the first save in `tuner gold serve`."
+    )
+    corrected_at: AwareDatetime | None = Field(
+        default=None, description="UTC time of the last save in `tuner gold serve`."
+    )
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_history(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave the two history fields out until a correction sets them."""
+        data = handler(self)
+        for name in ("original_text", "corrected_at"):
+            if data.get(name) is None:
+                data.pop(name, None)
+        return data
 
     @model_validator(mode="after")
     def _check(self) -> "GoldUtterance":
