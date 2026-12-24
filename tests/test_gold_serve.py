@@ -25,7 +25,7 @@ from tuner.gold.correct import (
     load_hypotheses,
     occurrences,
 )
-from tuner.gold.schema import Entity, GoldUtterance
+from tuner.gold.schema import AudioQuality, Entity, GoldUtterance, LanguageMix
 from tuner.gold.serve import GoldServer, make_server, parse_range
 from tuner.jsonl import read_jsonl
 from tuner.normalize import normalize
@@ -221,6 +221,66 @@ def test_tags_changed_elsewhere_are_not_overwritten(gold: Path) -> None:
 def test_saving_text_alone_keeps_the_tags(gold: Path) -> None:
     GoldStore(gold).save("c2", HINGLISH + " जी", base_text=HINGLISH)
     assert by_id(gold)["c2"].tags.entities == [AMOUNT]
+
+
+# --- language and audio quality ---
+
+
+def test_save_sets_language_and_audio_quality(gold: Path) -> None:
+    GoldStore(gold).save(
+        "c2",
+        HINGLISH,
+        base_text=HINGLISH,
+        language_mix=LanguageMix.hi_en,
+        base_language_mix=LanguageMix.unknown,
+        audio_quality=AudioQuality.poor,
+        base_audio_quality=AudioQuality.unknown,
+    )
+    tags = by_id(gold)["c2"].tags
+    assert (tags.language_mix, tags.audio_quality) == ("hi-en", "poor")
+    assert tags.entities == [AMOUNT]
+    GoldStore(gold).save("c2", HINGLISH, base_text=HINGLISH)  # not given: kept
+    assert by_id(gold)["c2"].tags == tags
+
+
+@pytest.mark.parametrize(
+    "base",
+    [{"base_language_mix": LanguageMix.en}, {"base_audio_quality": AudioQuality.good}],
+)
+def test_dropdowns_changed_elsewhere_are_not_overwritten(gold: Path, base: dict[str, Any]) -> None:
+    before = gold.read_bytes()
+    with pytest.raises(StaleTextError):
+        GoldStore(gold).save("c1", "x", base_text="मुझे loan चाहिये", **base)
+    assert gold.read_bytes() == before
+
+
+def test_server_offers_and_saves_the_dropdowns(server: GoldServer, gold: Path) -> None:
+    data = json.loads(request(server, "GET", "/api/clips")[2])
+    assert data["language_mixes"] == ["hi", "en", "hi-en", "other", "unknown"]
+    assert data["audio_qualities"] == ["good", "fair", "poor", "unknown"]
+    page = request(server, "GET", "/")[2]
+    assert b'<select id="language"' in page
+    assert b'<select id="quality"' in page
+
+    edit = {
+        "id": "c1",
+        "text": "मुझे loan चाहिये",
+        "base_text": "मुझे loan चाहिये",
+        "language_mix": "hi-en",
+        "base_language_mix": "unknown",
+        "audio_quality": "fair",
+        "base_audio_quality": "unknown",
+    }
+    status, _, body = request(server, "POST", "/api/save", edit)
+    assert status == 200
+    assert json.loads(body)["clip"]["tags"]["language_mix"] == "hi-en"
+    assert by_id(gold)["c1"].tags.audio_quality == "fair"
+
+    after = gold.read_bytes()
+    for bad in ({"language_mix": "hinglish"}, {"audio_quality": "great"}):
+        assert request(server, "POST", "/api/save", edit | bad)[0] == 400
+    assert request(server, "POST", "/api/save", edit)[0] == 409  # started from old values
+    assert gold.read_bytes() == after
 
 
 # --- atomic write ---

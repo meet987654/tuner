@@ -96,8 +96,7 @@ is Tuner's headline metric, so tag every one you hear.
    same mix of language and audio quality as the whole set, and writes them as `draft` lines
    to `data/gold/gold.jsonl`. The same `--seed` always picks the same clips.
 3. A person listens to each clip, fixes `reference_text`, the tags and the entities, and sets
-   `status` to `corrected`. Use the correction page (below) for the text and entities;
-   edit `language_mix` and `audio_quality` in the file.
+   `status` to `corrected`. The correction page (below) does all of this.
 
 `gold init` refuses to overwrite an existing `gold.jsonl`, because that file holds human
 work. Use `--force` only when you mean to start over.
@@ -107,7 +106,7 @@ work. Use `--force` only when you mean to start over.
 `tuner gold serve data/gold` opens the set at <http://127.0.0.1:8765/> (`--port` changes
 it). Only this computer can reach it, and audio is read from where it already is.
 
-- **Save** writes the text to `gold.jsonl`, sets `status` to `corrected`, stamps
+- **Save** writes the text, tags and both dropdowns to `gold.jsonl`, sets `status` to `corrected`, stamps
   `corrected_at`, and keeps the first version in `original_text`. Save a clip even when its
   text was already right: that is how it gets marked as checked.
 - **Skip** drops unsaved edits and goes to the next uncorrected clip. Nothing is written.
@@ -115,7 +114,9 @@ it). Only this computer can reach it, and audio is read from where it already is
 - Keys: Ctrl+Enter saves and goes to the next uncorrected clip, Ctrl+S saves, Alt+K skips,
   Alt+N is Next, Alt+P plays or pauses.
 - If an edit removes the words of a tagged entity, the page asks before it drops that tag.
-- The page can't change `language_mix` or `audio_quality`, so check those in the file.
+- The **Language** and **Audio quality** dropdowns set `tags.language_mix` and
+  `tags.audio_quality`. They offer only the values in the table above and start at what the
+  file holds. Like text edits, a change is written when you save.
 - Text is stored as typed, in Devanagari, Roman or both. Only line breaks and spaces at the
   ends are cleaned up; the normalizer runs at scoring time, not here.
 - Each save replaces the file in one step, so a crash can't leave it half written. If the

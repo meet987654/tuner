@@ -7,7 +7,8 @@ neither read the calls nor write to the gold set.
 - GET  /            the page
 - GET  /api/clips   every clip, with the chosen system's output if there is one
 - GET  /audio?id=   one clip's audio, read from where it is; supports seeking (Range)
-- POST /api/save    {"id", "text", "base_text", "entities", "base_entities", "drop_entities"}
+- POST /api/save    {"id", "text", "base_text", "entities", "base_entities", "drop_entities",
+                     "language_mix", "base_language_mix", "audio_quality", "base_audio_quality"}
 """
 
 import json
@@ -23,7 +24,13 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from tuner.gold.correct import GoldStore, LostEntitiesError, StaleTextError
 from tuner.gold.hinglish import DIGIT_VALUE_TYPES
-from tuner.gold.schema import Entity, EntityType, GoldUtterance
+from tuner.gold.schema import (
+    AudioQuality,
+    Entity,
+    EntityType,
+    GoldUtterance,
+    LanguageMix,
+)
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).with_name("page.html")
@@ -46,6 +53,10 @@ class SaveRequest(BaseModel):
     entities: list[Entity] | None = None  # None leaves the tags alone
     base_entities: list[Entity] | None = None
     drop_entities: bool = False
+    language_mix: LanguageMix | None = None  # None leaves it alone
+    base_language_mix: LanguageMix | None = None
+    audio_quality: AudioQuality | None = None
+    base_audio_quality: AudioQuality | None = None
 
 
 def parse_range(header: str | None, size: int) -> tuple[int, int] | None:
@@ -128,6 +139,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = {
                     "system": self.server.system,
                     "entity_types": [t.value for t in EntityType],
+                    "language_mixes": [v.value for v in LanguageMix],
+                    "audio_qualities": [v.value for v in AudioQuality],
                     "digit_types": sorted(t.value for t in DIGIT_VALUE_TYPES),
                     "clips": clips,
                 }
@@ -193,6 +206,10 @@ class Handler(BaseHTTPRequestHandler):
                 entities=req.entities,
                 base_entities=req.base_entities,
                 drop_entities=req.drop_entities,
+                language_mix=req.language_mix,
+                base_language_mix=req.base_language_mix,
+                audio_quality=req.audio_quality,
+                base_audio_quality=req.base_audio_quality,
             )
         except KeyError:
             self._error(HTTPStatus.NOT_FOUND, "this clip is no longer in the gold set")

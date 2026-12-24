@@ -17,14 +17,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tuner.bench.cache import ResultCache, audio_sha256, cache_key
-from tuner.gold.schema import GOLD_NAME, Entity, GoldUtterance
+from tuner.gold.schema import (
+    GOLD_NAME,
+    AudioQuality,
+    Entity,
+    GoldUtterance,
+    LanguageMix,
+)
 from tuner.jsonl import read_jsonl
 
 REPLACE_TRIES = 6
 
 
 class StaleTextError(ValueError):
-    """The clip's text or tags in the file are no longer what the editor started from."""
+    """The clip in the file is no longer what the editor started from."""
 
 
 class LostEntitiesError(ValueError):
@@ -112,9 +118,11 @@ def corrected(
     *,
     entities: Sequence[Entity] | None = None,
     drop_entities: bool = False,
+    language_mix: LanguageMix | None = None,
+    audio_quality: AudioQuality | None = None,
 ) -> GoldUtterance:
-    """The utterance with its new text and entities (None keeps the ones it has), marked
-    corrected. The first text is kept for good."""
+    """The utterance with its new text, entities, language and audio quality (None keeps
+    the ones it has), marked corrected. The first text is kept for good."""
     text = clean_text(text)
     if not text:
         raise ValueError("the reference text is empty")
@@ -123,6 +131,10 @@ def corrected(
     kept = check_entities(entities, text, drop_lost=drop_entities)
     data = utterance.model_dump()
     data["tags"]["entities"] = [e.model_dump() for e in kept]
+    if language_mix is not None:
+        data["tags"]["language_mix"] = language_mix
+    if audio_quality is not None:
+        data["tags"]["audio_quality"] = audio_quality
     original = utterance.original_text
     data |= {
         "reference_text": text,
@@ -166,21 +178,35 @@ class GoldStore:
         entities: Sequence[Entity] | None = None,
         base_entities: Sequence[Entity] | None = None,
         drop_entities: bool = False,
+        language_mix: LanguageMix | None = None,
+        base_language_mix: LanguageMix | None = None,
+        audio_quality: AudioQuality | None = None,
+        base_audio_quality: AudioQuality | None = None,
     ) -> GoldUtterance:
-        """Save new text, and new entities if given, for one clip.
+        """Save new text, and new entities, language and audio quality if given, for one clip.
 
-        base_text and base_entities are what the editor started from.
+        The base_ arguments are what the editor started from.
         """
         with self._lock:
             current = next((u for u in self._read() if u.id == clip_id), None)
             if current is None:
                 raise KeyError(clip_id)
-            if current.reference_text != base_text or (
-                base_entities is not None and current.tags.entities != list(base_entities)
+            tags = current.tags
+            if (
+                current.reference_text != base_text
+                or (base_entities is not None and tags.entities != list(base_entities))
+                or (base_language_mix is not None and tags.language_mix != base_language_mix)
+                or (base_audio_quality is not None and tags.audio_quality != base_audio_quality)
             ):
                 raise StaleTextError("this clip was changed elsewhere; reload the page")
             updated = corrected(
-                current, text, datetime.now(UTC), entities=entities, drop_entities=drop_entities
+                current,
+                text,
+                datetime.now(UTC),
+                entities=entities,
+                drop_entities=drop_entities,
+                language_mix=language_mix,
+                audio_quality=audio_quality,
             )
             lines = self.path.read_bytes().splitlines(keepends=True)
             for i, line in enumerate(lines):

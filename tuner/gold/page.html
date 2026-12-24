@@ -31,6 +31,8 @@ progress { flex: 1; max-width: 320px; height: 8px; accent-color: var(--accent); 
 main { overflow-y: auto; padding: 20px 28px; }
 main > * { max-width: 860px; }
 h1 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+#meta { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 8px; }
+#meta label { display: flex; gap: 8px; align-items: center; margin: 0; }
 audio { display: block; width: 100%; margin: 16px 0; }
 .texts { display: flex; flex-wrap: wrap; gap: 16px; }
 .texts > div { flex: 1 1 320px; min-width: 0; }
@@ -84,7 +86,11 @@ kbd { font: inherit; font-weight: 600; }
 <main>
   <div id="editor" hidden>
     <h1 id="id"></h1>
-    <div id="tags" class="dim"></div>
+    <div id="meta">
+      <label>Language <select id="language"></select></label>
+      <label>Audio quality <select id="quality"></select></label>
+      <span id="labels" class="dim"></span>
+    </div>
     <audio id="audio" controls preload="auto"></audio>
     <div class="texts">
       <div>
@@ -125,6 +131,8 @@ let tags = [], entityTypes = [], digitTypes = [];  // tags: the open clip's, as 
 
 const isDone = (clip) => clip.status === "corrected";
 const isDirty = () => at >= 0 && ($("text").value !== clips[at].reference_text ||
+  $("language").value !== clips[at].tags.language_mix ||
+  $("quality").value !== clips[at].tags.audio_quality ||
   JSON.stringify(tags) !== JSON.stringify(clips[at].tags.entities));
 const countTags = (n) => `${n} ${n === 1 ? "tag" : "tags"}`;
 
@@ -168,8 +176,7 @@ function buildList() {
 function showDetails() {
   const clip = clips[at];
   $("id").textContent = clip.id;
-  $("tags").textContent = [`language ${clip.tags.language_mix}`,
-    `audio ${clip.tags.audio_quality}`, ...clip.tags.labels].join(" · ");
+  $("labels").textContent = clip.tags.labels.join(" · ");
   const changed = clip.original_text != null && clip.original_text !== clip.reference_text;
   $("original").textContent = changed ? `Original: ${clip.original_text || "(empty)"}` : "";
 }
@@ -321,8 +328,10 @@ function buildTagBar() {
   });
 }
 
-function reset() {  // text and tags as last saved
+function reset() {  // text, dropdowns and tags as last saved
   $("text").value = clips[at].reference_text;
+  $("language").value = clips[at].tags.language_mix;
+  $("quality").value = clips[at].tags.audio_quality;
   tags = structuredClone(clips[at].tags.entities);
   drawTags();
 }
@@ -374,7 +383,9 @@ async function send(clip, text, dropEntities) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id: clip.id, text, base_text: clip.reference_text,
-      entities: tags, base_entities: clip.tags.entities, drop_entities: dropEntities }),
+      entities: tags, base_entities: clip.tags.entities, drop_entities: dropEntities,
+      language_mix: $("language").value, base_language_mix: clip.tags.language_mix,
+      audio_quality: $("quality").value, base_audio_quality: clip.tags.audio_quality }),
   });
   return [response.ok, await response.json()];
 }
@@ -431,6 +442,7 @@ function next() {
 }
 
 $("text").oninput = () => { say(""); drawNotes(); };
+$("language").onchange = $("quality").onchange = () => say("");
 $("save").onclick = () => save(false);
 $("skip").onclick = skip;
 $("next").onclick = next;
@@ -461,6 +473,8 @@ window.addEventListener("beforeunload", (e) => { if (isDirty()) e.preventDefault
     ({ clips, system, entity_types: entityTypes, digit_types: digitTypes } = data);
     showProgress();
     if (!clips.length) return say("This gold set has no clips.");
+    $("language").append(...data.language_mixes.map((v) => new Option(v, v)));
+    $("quality").append(...data.audio_qualities.map((v) => new Option(v, v)));
     buildList();
     buildTagBar();
     $("editor").hidden = false;
