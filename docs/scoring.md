@@ -88,10 +88,21 @@ accepts the misspellings listed below.
   Iyer). This is one reason names stay out of the main score.
 - A number missing its last words can still be read as a smaller number; it then only passes
   if that smaller number is the tagged one.
+- A misspelled digit on its own, such as पाच or पैतालीस, fails even in SOUND-ALIKE: a
+  misspelled unit counts only beside सौ, हजार, lakh and so on, so it is missed in phone
+  numbers, PINs and dates read out digit by digit or in pairs.
+- English number words misspelled in Devanagari, such as सिकस or एऐट, are never accepted.
+- The spoken forms तिरालीस and तेरालीस of 43 are not recognised.
+- Words run together, such as पैतीसौ for पैंतीस सौ or दोहजार for दो हजार, are not split.
+- Date and time words have no SOUND-ALIKE spellings, so परसो and अगस्ट fail.
+
+The five limits above were found in the first benchmark on this set, after the rules were
+frozen. They lower scores, mostly for systems that write numbers as words.
 
 ### Accepted misspellings (SOUND-ALIKE only)
 
-Made from every correct spelling by these rules, never from any system's output:
+Made by these rules from every correct spelling except English number words written in
+Devanagari, and never from any system's output:
 औ written as ओ; ऐ written as ए; anusvara left out; final ह written as ा; र conjunct written in full; doubled consonant written once; long vowel written short; au written as o; final ah written as a; aa written as a. A form that is a correct spelling of a number, or that two
 different numbers would share, is left out. Each counts only in a number: a unit next to
 सौ, हजार, lakh and so on, or such a word after a number. So "सो" after "teis" is सौ, and on
