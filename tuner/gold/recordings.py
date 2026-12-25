@@ -29,6 +29,7 @@ RECORDING_EXTENSIONS = frozenset({".wav", ".m4a"})
 CLIPPED_LEVEL = 0.999
 EDGE_S = 0.1  # less quiet than this before or after speech looks cut off
 MUTED_DBFS = -80.0  # no real room is this quiet: the recorder silenced the pauses
+SPEECH_RANGE_DB = 30.0  # quieter than this below the speech level is not speech
 
 LINE_RE = re.compile(r"^\s*(\d+)\.\s+(.+?)\s*\[([^\[\]]*)\]\s*$")
 TAG_SPLIT_RE = re.compile(rf",\s*(?=(?:{'|'.join(EntityType)})\s*:)")
@@ -225,8 +226,10 @@ def measure(source: np.ndarray, mono: np.ndarray, rate: int) -> AudioReport:
     if db.size == 0:
         raise ValueError("the recording is shorter than one frame")
     noise, speech = float(np.percentile(db, 10)), float(np.percentile(db, 90))
-    # Speech is anything a third of the way from the noise to the speech level.
-    loud = np.flatnonzero(db > noise + max(6.0, (speech - noise) / 3))
+    # Speech is anything a third of the way from the noise to the speech level, and never
+    # more than SPEECH_RANGE_DB under it: over digital silence, a faint tap would pass.
+    floor = max(noise + max(6.0, (speech - noise) / 3), speech - SPEECH_RANGE_DB)
+    loud = np.flatnonzero(db > floor)
     seconds = len(mono) / TARGET_SR
     lead = float(loud[0] * FRAME_S) if loud.size else seconds
     tail = seconds - float((loud[-1] + 1) * FRAME_S) if loud.size else seconds

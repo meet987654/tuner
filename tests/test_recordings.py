@@ -183,3 +183,12 @@ def test_cli(tmp_path: Path, script: Path) -> None:
     )  # fmt: skip
     assert result.exit_code == 0, result.output
     assert "added 1, kept 0" in result.output
+
+
+def test_a_faint_click_after_digital_silence_is_not_a_cut_off_ending() -> None:
+    speech = 0.25 * np.ones(16_000, dtype=np.float32)
+    silence = np.zeros(8_000, dtype=np.float32)
+    click = 0.002 * np.ones(480, dtype=np.float32)  # about -54 dBFS: a tap on "stop"
+    mono = np.concatenate([silence, speech, silence, click])
+    report = measure(mono[np.newaxis], mono, 16_000)
+    assert not report.end_cut and report.tail_s > 0.4
