@@ -59,6 +59,14 @@ class Tags(BaseModel):
     labels: list[str] = Field(
         default_factory=list, description='Flags from ingest, e.g. "short" (under 2 s).'
     )
+    speaker: str | None = Field(default=None, description="Who is talking, if known.")
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_speaker(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if data.get("speaker") is None:
+            data.pop("speaker", None)
+        return data
 
 
 class GoldUtterance(BaseModel):

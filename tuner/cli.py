@@ -128,6 +128,46 @@ def gold_init(
         typer.echo(f"  {stratum}: {count}")
 
 
+@gold_app.command("import-recordings")
+def gold_import_recordings(
+    folder: Annotated[
+        Path,
+        typer.Argument(exists=True, file_okay=False, help="Folder of 1.m4a, 2.wav, ..."),
+    ],
+    script: Annotated[
+        Path,
+        typer.Option(exists=True, dir_okay=False, help="Numbered script with [type: value] tags."),
+    ],
+    speaker: Annotated[str, typer.Option(help="Who is talking in these recordings.")],
+    out: Annotated[Path, typer.Option("--out", "-o", help="Gold folder.")] = Path(
+        "data/hinglish/gold"
+    ),
+) -> None:
+    """Add your recordings of a numbered script to a gold set as drafts.
+
+    File 4 (or 04) is line 4. Clips already in the set are left as they are, so it is safe
+    to run again after recording more. The recordings themselves are only read.
+    """
+    from tuner.gold.recordings import import_recordings
+
+    try:
+        summary = import_recordings(folder, script, out, speaker)
+    except (ImportError, OSError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+
+    for name, reason in summary.skipped:
+        typer.echo(f"skipped {name}: {reason}", err=True)
+    for clip_id, audio in summary.reports.items():
+        typer.echo(f"{clip_id}: {audio.line()}")
+    for message in summary.unmatched:
+        typer.echo(f"unmatched tag, {message}", err=True)
+    typer.echo(
+        f"added {len(summary.added)}, kept {len(summary.kept)} already there, "
+        f"{len(summary.unmatched)} unmatched tags -> {summary.gold_path}"
+    )
+
+
 @gold_app.command("serve")
 def gold_serve(
     gold: Annotated[
