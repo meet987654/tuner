@@ -87,7 +87,8 @@ in Roman script. `configs/bench-hinglish.yaml` sets `gold_profile: hinglish-numb
 
 - every utterance is `corrected` (a person checked text and tags);
 - `language_mix` is `hi-en`, `hi` or `en`, and at least one utterance is `hi-en`;
-- every utterance has an `amount`, `date`, `phone`, `pin` or `id` entity;
+- every utterance has at least one `amount`, `date`, `phone`, `pin`, `id` or `name` entity, so
+  name-only clips pass;
 - `amount`, `phone` and `pin` entities have a digits-only `value` (`"250000"` for
   "dhai lakh"), so every spoken or written form of the number scores the same.
 
@@ -219,6 +220,26 @@ jitter or line noise, so real phone calls are likely worse. Details in
 Data: [Kathbath](https://huggingface.co/datasets/ai4bharat/Kathbath) by AI4Bharat
 ([paper](https://arxiv.org/abs/2208.11761)), credited per CC-BY-4.0 (the Hugging Face card);
 the dataset paper lists CC0. See [docs/demo-data.md](docs/demo-data.md).
+
+## Hinglish numbers: a small test
+
+Can these models get the amount, phone number, PIN or ID right when someone mixes Hindi and English? I recorded 60 made-up customer lines and scored 42 values, on clean audio and on simulated phone audio (G.711).
+
+| System | Clean, exact | Clean, judged | Phone, exact | Phone, judged |
+|---|---|---|---|---|
+| Sarvam saaras:v4 | 41/42 | 41/42 | 41/42 | 41/42 |
+| IndicConformer RNNT | 36/42 | 42/42 | 38/42 | 42/42 |
+| IndicConformer CTC | 29/42 | 42/42 | 38/42 | 41/42 |
+| Whisper medium | 32/42 | 38/42 | 32/42 | 39/42 |
+| Whisper turbo | 26/42 | 33/42 | 30/42 | 34/42 |
+
+**Exact** is the automatic score, with rules frozen before the first run. **Judged** also counts answers where the spelling is off but a reader would still get the right value.
+
+- Sarvam scored highest if your code reads the text directly, though its lead over IndicConformer RNNT isn't clear.
+- IndicConformer gets the values right but often misspells number words, so it needs a cleanup step. On the judged score, there's no clear gap between it and Sarvam.
+- Whisper turbo changes real values, even after spelling is ignored.
+
+**Limits.** One speaker (me), 60 scripted lines and 42 scored values, so small gaps mean little. I judged the answers myself with AI assistance, and changed five from Yes to No after seeing the scores. I corrected one answer-key value after all five systems disagreed with it, and dropped one phone number because I couldn't confirm what I had said. The recordings are private, so this test can't be fully reproduced. Full tables with 95% intervals are in runs/hinglish-summary/SUMMARY.md.
 
 ## Status: P3 and P5 done
 
