@@ -93,9 +93,9 @@ def test_each_rule_is_reported() -> None:
     ]
     other = utterance(0, row, tags=Tags(language_mix="other", entities=row["entities"]))
     assert utterance_problems(other) == ["h0: language_mix is 'other', not hi-en, hi or en"]
-    names_only = Tags(language_mix="hi-en", entities=[Entity(type=EntityType.name, text="loan")])
-    assert utterance_problems(utterance(0, row, tags=names_only)) == [
-        "h0: no amount, date, phone, pin or id entity"
+    untagged = Tags(language_mix="hi-en", entities=[])
+    assert utterance_problems(utterance(0, row, tags=untagged)) == [
+        "h0: no amount, date, phone, pin, id or name entity"
     ]
     for value in (None, "2.5 lakh", "२५००००"):  # missing, not digits, non-ASCII digits
         bad = Tags(
@@ -105,6 +105,11 @@ def test_each_rule_is_reported() -> None:
         assert utterance_problems(utterance(0, row, tags=bad)) == [
             "h0: amount entity '2.5 lakh' needs a digits-only value"
         ]
+
+
+def test_a_clip_with_only_names_fits() -> None:
+    names = Tags(language_mix="hi-en", entities=[Entity(type=EntityType.name, text="loan")])
+    assert utterance_problems(utterance(0, ROWS[0], tags=names)) == []
 
 
 def test_dates_and_ids_need_no_value() -> None:
