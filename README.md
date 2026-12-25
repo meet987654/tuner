@@ -98,8 +98,9 @@ tuner bench --config configs/bench-hinglish.yaml
 tuner report runs/hinglish-numbers --format html
 ```
 
-A set of 100-200 utterances is enough to see entity errors, but CIs will be wide. Read
-entity accuracy (one figure over all entity types for now) before WER.
+A set of 100-200 utterances is enough to see entity errors, but CIs will be wide. These
+runs report no WER: the score is entity accuracy on amounts, phones, PINs and IDs, strict
+and sound-alike, with dates and names apart ([how](docs/scoring.md#hinglish-and-numbers-sets)).
 
 ## Results
 

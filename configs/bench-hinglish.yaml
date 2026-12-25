@@ -7,7 +7,7 @@
 #
 # gold_profile checks the set before any system runs: every utterance corrected, tagged
 # hi-en/hi/en, with a number-like entity, and amounts/phones/PINs with a digits-only value.
-# Entity accuracy is the headline number for this set.
+# The main score is entity accuracy on amounts, phones, PINs and IDs; no WER (docs/scoring.md).
 
 name: hinglish-numbers
 gold: data/hinglish/gold/gold.jsonl
@@ -20,8 +20,8 @@ resamples: 5000
 seed: 0
 worst_n: 20
 notes:
-  - "Small set: CIs will be wide. Read entity accuracy (all types pooled), not just WER."
-  - "References mix scripts (e.g. 'मुझे loan चाहिए'); WER counts a correct word in the other script as an error unless the lexicon maps it."
+  - "Small set of one reader's speech: CIs are wide."
+  - "No WER: references are Roman and most outputs are Devanagari."
 
 systems:
   - name: whisper-small

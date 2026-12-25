@@ -30,6 +30,12 @@ import tuner
 from tuner.adapters import AdapterError, ASRAdapter, OutOfCreditsError, create_adapter
 from tuner.bench.cache import ResultCache, audio_sha256, cache_key
 from tuner.bench.config import BenchConfig
+from tuner.bench.spoken import (
+    main_score_pairs,
+    missed,
+    score_clip,
+    summarize_types,
+)
 from tuner.gold.hinglish import PROFILE as HINGLISH_PROFILE
 from tuner.gold.hinglish import check_hinglish_numbers
 from tuner.gold.schema import GoldUtterance
@@ -44,6 +50,7 @@ from tuner.score import (
     spacing_only,
 )
 from tuner.score.script import devanagari_share, mostly_devanagari, script_counts
+from tuner.score.spoken import MODES
 
 Log = Callable[[str], None]
 AdapterFactory = Callable[..., ASRAdapter]
@@ -77,6 +84,7 @@ class SystemRun:
     entities: list[tuple[int, int]] = field(default_factory=list)
     spacing_only: list[bool] = field(default_factory=list)
     revision: str | None = None
+    spoken: list[dict[str, Any]] = field(default_factory=list)  # hinglish-numbers only
 
 
 def _git_commit() -> str | None:
@@ -199,6 +207,69 @@ def _tag_values(u: GoldUtterance) -> dict[str, list[str]]:
     }
 
 
+def _system_facts(run: SystemRun, items: list[Item]) -> dict[str, Any]:
+    """What a run says about a system apart from how accurate it was."""
+    durations = np.array([it.duration_s for it in items])
+    lat = np.array(run.latencies) / durations * 60  # seconds per audio minute
+    lat = lat[np.isfinite(lat)]
+    price = run.price
+    return {
+        "name": run.name,
+        "adapter": run.adapter,
+        "version": run.version,
+        "utterances": len(run.hypotheses),
+        "failures": sum(run.failed),
+        "mostly_devanagari": sum(mostly_devanagari(h) for h in run.hypotheses),
+        "from_cache": run.cached,
+        "latency_s_per_audio_min": {
+            "p50": float(np.percentile(lat, 50)) if lat.size else None,
+            "p95": float(np.percentile(lat, 95)) if lat.size else None,
+        },
+        "cost_per_1000_min_usd": price["usd_per_minute"] * 1000 if price else None,
+        "price": price,
+    }
+
+
+def summarize_spoken(
+    runs: list[SystemRun], items: list[Item], config: BenchConfig
+) -> dict[str, Any]:
+    """scores.json for the hinglish-numbers profile (tuner/bench/spoken.py): no WER."""
+    systems = [
+        _system_facts(r, items)
+        | {mode: summarize_types([c[mode] for c in r.spoken]) for mode in MODES}
+        for r in runs
+    ]
+    systems.sort(key=lambda s: -(s["strict"]["main"] or {}).get("estimate", 0.0))
+    pairs = main_score_pairs(
+        {r.name: [c["strict"] for c in r.spoken] for r in runs}, config.resamples, config.seed
+    )
+    return {
+        "profile": HINGLISH_PROFILE,
+        "ranking": [s["name"] for s in systems],
+        "systems": systems,
+        "pairs": pairs,
+        "bootstrap": {"resamples": config.resamples, "seed": config.seed, "confidence": 0.95},
+    }
+
+
+def spoken_worst(run: SystemRun, items: list[Item], n: int) -> list[dict[str, Any]]:
+    """Utterances with the most main-score entities missed."""
+    misses = [
+        missed(item.utterance.tags.entities, hyp)
+        for item, hyp in zip(items, run.hypotheses, strict=True)
+    ]
+    order = sorted((i for i in range(len(items)) if misses[i]), key=lambda i: -len(misses[i]))
+    return [
+        {
+            "id": items[i].utterance.id,
+            "missed": misses[i],
+            "reference": items[i].utterance.reference_text,
+            "hypothesis": run.hypotheses[i],
+        }
+        for i in order[:n]
+    ]
+
+
 def summarize(runs: list[SystemRun], items: list[Item], config: BenchConfig) -> dict[str, Any]:
     """Corpus metrics with paired bootstrap CIs, pairwise gaps and per-tag WER."""
     boot: dict[str, Any] = {}
@@ -219,31 +290,15 @@ def summarize(runs: list[SystemRun], items: list[Item], config: BenchConfig) -> 
         else None
     )
 
-    durations = np.array([it.duration_s for it in items])
     systems = []
     for r in runs:
-        lat = np.array(r.latencies) / durations * 60  # seconds per audio minute
-        lat = lat[np.isfinite(lat)]
-        price = r.price
         systems.append(
             {
-                "name": r.name,
-                "adapter": r.adapter,
-                "version": r.version,
-                "utterances": len(r.scores),
-                "failures": sum(r.failed),
-                "mostly_devanagari": sum(mostly_devanagari(h) for h in r.hypotheses),
+                **_system_facts(r, items),
                 "spacing_only": sum(r.spacing_only),
-                "from_cache": r.cached,
                 **{m: _interval(boot[m].systems[r.name]) for m in METRICS},
                 "entity_accuracy": _accuracy(entity_boot.systems[r.name]) if entity_boot else None,
                 "entities": int(sum(entity_totals)),
-                "latency_s_per_audio_min": {
-                    "p50": float(np.percentile(lat, 50)) if lat.size else None,
-                    "p95": float(np.percentile(lat, 95)) if lat.size else None,
-                },
-                "cost_per_1000_min_usd": price["usd_per_minute"] * 1000 if price else None,
-                "price": price,
             }
         )
     ranking = sorted(systems, key=lambda s: s["wer_norm"]["estimate"])
@@ -375,6 +430,7 @@ def run_bench(
     cache = ResultCache(config.cache)
     audio_for = audio_source(config.condition, config.cache.parent)
 
+    spoken = config.gold_profile == HINGLISH_PROFILE
     runs: list[SystemRun] = []
     skipped: list[dict[str, str]] = []
     for sc in selected:
@@ -393,6 +449,9 @@ def run_bench(
             del adapter
             gc.collect()
         for item, hyp in zip(items, run.hypotheses, strict=True):
+            if spoken:
+                run.spoken.append(score_clip(item.utterance.tags.entities, hyp))
+                continue
             run.scores.append(score_utterance(item.utterance.reference_text, hyp))
             run.entities.append(entity_hits(item.utterance.tags.entities, hyp))
             run.spacing_only.append(spacing_only(item.utterance.reference_text, hyp))
@@ -428,27 +487,34 @@ def run_bench(
         "skipped": skipped,
     }
     (out / "run.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", "utf-8")
-    scores = summarize(runs, items, config)
+    scores = (summarize_spoken if spoken else summarize)(runs, items, config)
     (out / "scores.json").write_text(json.dumps(scores, indent=2) + "\n", "utf-8")
     with (out / "utterances.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for r in runs:
             for i, item in enumerate(items):
-                s = r.scores[i]
+                if spoken:
+                    scored: dict[str, Any] = r.spoken[i]
+                else:
+                    s = r.scores[i]
+                    scored = {
+                        **{f"{m}_errors": getattr(s, m).errors for m in METRICS},
+                        **{f"{m}_len": getattr(s, m).ref_len for m in METRICS},
+                        "spacing_only": r.spacing_only[i],
+                        "entity_hits": r.entities[i][0],
+                        "entity_total": r.entities[i][1],
+                    }
                 row = {
                     "system": r.name,
                     "id": item.utterance.id,
                     "duration_s": round(item.duration_s, 3),
-                    **{f"{m}_errors": getattr(s, m).errors for m in METRICS},
-                    **{f"{m}_len": getattr(s, m).ref_len for m in METRICS},
-                    "spacing_only": r.spacing_only[i],
-                    "entity_hits": r.entities[i][0],
-                    "entity_total": r.entities[i][1],
+                    **scored,
                     "latency_s": None if r.failed[i] else round(r.latencies[i], 4),
                     "failed": r.failed[i],
                     "devanagari_share": _share(r.hypotheses[i]),
                 }
                 f.write(json.dumps(row) + "\n")
-    worst = {r.name: worst_examples(r, items, config.worst_n) for r in runs}
+    pick = spoken_worst if spoken else worst_examples
+    worst = {r.name: pick(r, items, config.worst_n) for r in runs}
     (out / "worst.json").write_text(json.dumps(worst, indent=2, ensure_ascii=False) + "\n", "utf-8")
     write_script_counts(out, {r.name: r.hypotheses for r in runs})
     return out

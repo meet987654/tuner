@@ -36,6 +36,11 @@ def load_run(run_dir: Path, metric: str = METRIC) -> dict[str, dict[str, Clip]]:
             if not line.strip():
                 continue
             row = json.loads(line)
+            if "strict" in row:
+                raise ValueError(
+                    f"{run_dir} is a hinglish-numbers run: it has no WER to compare; "
+                    "see the pairwise differences in its report"
+                )
             try:
                 system, uid = row["system"], row["id"]
                 clip = Clip(int(row[f"{metric}_errors"]), int(row[f"{metric}_len"]), row["failed"])

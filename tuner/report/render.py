@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from tuner.bench.config import CONDITION_LABELS
+from tuner.report import spoken
 
 FORMATS = ("md", "html")
 
@@ -280,8 +281,61 @@ def to_html(data: dict[str, Any]) -> str:
     return "\n".join(parts) + "\n"
 
 
+def _spoken_report(data: dict[str, Any], fmt: str) -> str:
+    """The hinglish-numbers report: entity scores only."""
+    run, scores, worst = data["run"], data["scores"], data["worst"]
+    title = f"ASR benchmark: {run['name']}"
+    about = _about(run, scores)
+    versions = [f"{s['name']}: {s['version']}" for s in scores["systems"]]
+    skipped = [f"{s['name']}: skipped: {s['reason']}" for s in run.get("skipped", [])]
+    lists = [("Skipped systems", skipped), ("Limits", run.get("notes", [])), ("Versions", versions)]
+    header = ["Utterance", "Missed", "Reference", "Output"]
+    examples = {
+        name: [
+            [e["id"], "; ".join(e["missed"]), e["reference"], e["hypothesis"] or "(empty)"]
+            for e in rows
+        ]
+        for name, rows in worst.items()
+        if rows
+    }
+    if fmt == "md":
+        out = [f"# {title}", "", *[f"- {line}" for line in about]]
+        for heading, note, head, rows in spoken.tables(scores):
+            out += ["", f"## {heading}", "", note, "", _md_table(head, rows)]
+        for heading, items in lists:
+            if items:
+                out += ["", f"## {heading}", "", *[f"- {i}" for i in items]]
+        for name, rows in examples.items():
+            out += ["", f"## Misses: {name}", "", _md_table(header, rows)]
+        return "\n".join(out) + "\n"
+    e = html.escape
+    parts = [
+        "<!DOCTYPE html>",
+        '<html lang="en"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>{e(title)}</title><style>{CSS}</style></head><body>",
+        f"<h1>{e(title)}</h1><ul>",
+        *[f"<li>{e(line)}</li>" for line in about],
+        "</ul>",
+    ]
+    for heading, note, head, rows in spoken.tables(scores):
+        parts += [f"<h2>{e(heading)}</h2><p>{e(note)}</p>", _html_table(head, rows, 2)]
+    for heading, items in lists:
+        if items:
+            parts.append(f"<h2>{e(heading)}</h2><ul>")
+            parts += [f"<li>{e(i)}</li>" for i in items]
+            parts.append("</ul>")
+    for name, rows in examples.items():
+        parts.append(f"<details><summary>Misses: {e(name)}</summary>")
+        parts += [_html_table(header, rows), "</details>"]
+    parts.append("</body></html>")
+    return "\n".join(parts) + "\n"
+
+
 def render(run_dir: Path, fmt: str) -> str:
     if fmt not in FORMATS:
         raise ValueError(f"format must be one of {FORMATS}")
     data = load_run(run_dir)
+    if data["scores"].get("profile") == "hinglish-numbers":
+        return _spoken_report(data, fmt)
     return to_markdown(data) if fmt == "md" else to_html(data)

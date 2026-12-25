@@ -44,3 +44,140 @@ Roman-script Hindi number words cover common forms only.
 The paired bootstrap also gives, for every pair of systems, a CI on the difference in
 WER and the share of resamples in which one beats the other. When that CI excludes zero,
 the gap is unlikely to be luck of the sample.
+
+## Hinglish and numbers sets
+
+A run with `gold_profile: hinglish-numbers` scores entities only. It reports no WER or CER:
+the references are Roman and most outputs are Devanagari, so an error rate would mostly
+measure the script.
+
+| Reported | Entity types |
+| --- | --- |
+| Main score | amounts, phones, PINs and IDs, pooled and one by one, each with its count |
+| Apart, never in the main score | dates, names |
+
+Intervals on a single system are 95% Wilson intervals on the count. Gaps between systems
+use the paired bootstrap above, on the STRICT main score.
+
+Every score is given twice. **STRICT** accepts correct spellings only. **SOUND-ALIKE** also
+accepts the misspellings listed below.
+
+### What counts as the same
+
+- **Numbers**: digits, Hindi number words in Devanagari or Roman (1-99, sau, hazaar, lakh,
+  crore), English number words in Roman or Devanagari (टू थाउज़ेंड). saadhe, sava and paune
+  mean plus a half, plus a quarter and minus a quarter, so "sava baarah sau" is 1225 and
+  "saadhe baarah sau" is 1250.
+- **Prices said in two halves**, in English words in either script, for amounts only: "four
+  ninety nine" is 499, "nineteen sixty five" is 1965, "twenty three forty" is 2340. The words
+  must be exactly those two halves, the second from 10 to 99. Phones, PINs and IDs are never
+  read this way.
+- **A different number never passes**: an amount does not count with another number run into
+  it, a phone number or PIN must be the whole run of digits (a phone may start +91 or 0), and
+  a bare "hazaar" or "lakh" after an unreadable word is not taken as one thousand or one lakh.
+- **IDs**: spaces, hyphens and case are ignored, and letters may be spelled out in Devanagari
+  (ओडी is OD, सीएमपी is CMP).
+- **Dates**: parso, kal, agle, weekdays, month names and time-of-day words match across
+  scripts.
+- **Names**: the same Roman spelling, or a Devanagari spelling that reads as it (रोहन मेहता
+  is Rohan Mehta). Plain tables, no transliteration library.
+
+### Known limits
+
+- Anglicised names spelled unlike they sound do not match (दिल्ली is not Delhi, अय्यर is not
+  Iyer). This is one reason names stay out of the main score.
+- A number missing its last words can still be read as a smaller number; it then only passes
+  if that smaller number is the tagged one.
+
+### Accepted misspellings (SOUND-ALIKE only)
+
+Made from every correct spelling by these rules, never from any system's output:
+औ written as ओ; ऐ written as ए; anusvara left out; final ह written as ा; र conjunct written in full; doubled consonant written once; long vowel written short; au written as o; final ah written as a; aa written as a. A form that is a correct spelling of a number, or that two
+different numbers would share, is left out. Each counts only in a number: a unit next to
+सौ, हजार, lakh and so on, or such a word after a number. So "सो" after "teis" is सौ, and on
+its own it is not.
+
+| Stands for | Accepted |
+| --- | --- |
+| billion | bilion |
+| million | milion |
+| sau | so |
+| अट्ठाईस | athaais, अठाइस |
+| अट्ठानबे | athaanve, athanve, अठानबे, अठानवे |
+| अट्ठावन | athaavan, athavan, अठावन |
+| अट्ठासी | athaasi, athasi, अट्ठासि, अठासि, अठासी |
+| अठहत्तर | athhatar, अठहतर |
+| अठारह | athaara, athara, atthaara, atthara, attharah, अट्ठारा, अठारा |
+| अडतालीस | अडतालिस |
+| अडतीस | अडतिस |
+| अस्सी | asi, अस्सि |
+| आठ | ath |
+| इकतालीस | इकतालिस |
+| इकतीस | ikatis, इकतिस, इकत्तिस |
+| इकहत्तर | ikhatar, इकहतर |
+| इक्कीस | ikees, ikis, इकिस, इकीस, इक्किस |
+| इक्यासी | इक्यासि |
+| उनतालीस | उनतालिस, उन्तालिस |
+| उनतीस | उनतिस, उन्तिस |
+| उनहत्तर | unhatar, उनहतर |
+| उन्नीस | unis, उनिस, उनीस, उन्निस |
+| उन्यासी | उनयासि, उनासि, उन्यासि |
+| ग्यारह | gyaara, gyara, ग्यारा |
+| चवालीस | chauvalis, chovaalis, chovalis, चवालिस, चोवालिस, चोवालीस, चौवालिस |
+| चालीस | चालिस |
+| चौंतीस | chontees, chontis, चोंतिस, चोंतीस, चोतिस, चोतीस, चौंतिस, चौतिस |
+| चौंसठ | chonsath, चोंसठ, चोसठ, चौसठ |
+| चौदह | chauda, choda, chodah, चोदह, चोदा, चौदा |
+| चौबीस | chobees, chobis, चोबिस, चोबीस, चौबिस |
+| चौरानबे | choraanve, choranve, चोरानबे, चोरानवे |
+| चौरासी | choraasi, chorasi, चोरासि, चोरासी, चौरासि |
+| चौवन | chovan, चोंवन, चोवन |
+| चौहत्तर | chauhatar, chohatar, chohattar, चोहतर, चोहत्तर, चौहतर |
+| छत्तीस | chhatees, chhatis, छतिस, छतीस, छत्तिस |
+| छप्पन | chhapan |
+| छब्बीस | chhabees, chhabis, छब्बिस |
+| छह | cha, chha |
+| छियानबे | chhiyanve |
+| छियालीस | chhiyalis, छियालिस |
+| छियासठ | chhiyasath |
+| छियासी | chhiyasi, छियासि |
+| छिहत्तर | chhihatar, छिहतर |
+| तिरासी | तिरासि |
+| तिहत्तर | tihatar, तिहतर |
+| तीन | तिन |
+| तीस | तिस |
+| तेरह | tera, तेरा |
+| तैंतालीस | तेंतालिस, तेतालिस, तेतालीस, तैंतालिस, तैतालिस, तैतालीस |
+| तैंतीस | तेंतिस, तेतिस, तेतीस, तैंतिस, तैतिस, तैतीस |
+| नब्बे | nabay, nabe |
+| नवासी | नवासि, नव्वासि |
+| नौ | no, नो |
+| पंद्रह | pandra, पंदरह, पंदरा, पंद्रा, पदरह, पदरा, पद्रह, पद्रा, पन्दरह, पन्दरा, पन्द्रा |
+| पचहत्तर | pachatar, pachhatar, पचहतर |
+| पचासी | पचासि |
+| पच्चीस | पचिस, पचीस, पच्चिस |
+| पांच | पाच |
+| पैंतालीस | पेंतालिस, पेंतालीस, पेतालिस, पेतालीस, पैंतालिस, पैतालिस, पैतालीस |
+| पैंतीस | पेंतिस, पेंतीस, पेतिस, पेतीस, पैंतिस, पैतिस, पैतीस |
+| पैंसठ | पेंसठ, पेसठ, पैसठ |
+| बत्तीस | batees, batis, बतिस, बतीस, बत्तिस |
+| बयालीस | बयालिस, बियालिस |
+| बयासी | बयासि |
+| बहत्तर | bahatar, बहतर |
+| बानबे | banbe |
+| बारह | baara, bara, बारा |
+| बीस | बिस |
+| शून्य | शुन्य, सुन |
+| सतहत्तर | satatar, sathatar, सतहतर |
+| सत्तर | satar, सतर |
+| सत्ताईस | sataais, satais, सताइस, सताईस |
+| सत्तानबे | sataanve, satanve, सतानबे, सतानवे |
+| सत्तावन | sataavan, satavan, सतावन |
+| सत्तासी | sataasi, satasi, सतासि, सतासी, सत्तासि |
+| सत्रह | satra, सतरह, सतरा, सत्रा |
+| साठ | sath |
+| सात | sat |
+| सैंतालीस | सेंतालिस, सेंतालीस, सेतालिस, सेतालीस, सैंतालिस, सैतालिस, सैतालीस |
+| सैंतीस | सेंतिस, सेंतीस, सेतिस, सेतीस, सैंतिस, सैतिस, सैतीस |
+| सोलह | sola, सोला |
+| सौ | सो |
