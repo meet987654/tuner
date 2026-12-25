@@ -48,6 +48,7 @@ Devanagari is stored as-is. Both files are plain text, easy to diff and fine to 
 | `tags.audio_quality` | `good`, `fair`, `poor`, or `unknown`. |
 | `tags.entities` | The words that matter most to a call flow (see below). |
 | `tags.labels` | Flags copied from ingest: `short` (under 2 s) and `telephony` (passed through 8 kHz with `--telephony`). |
+| `tags.speaker` | Optional. Who is talking. Left out when unknown. |
 | `status` | `draft` (machine-made, not yet checked) or `corrected` (a human checked the text and tags). |
 | `original_text` | Optional. The `reference_text` from before the first save in `tuner gold serve`. Later saves don't change it. |
 | `corrected_at` | Optional. UTC time of the last save in `tuner gold serve`, such as `2026-12-22T09:30:00Z`. |
@@ -100,6 +101,26 @@ is Tuner's headline metric, so tag every one you hear.
 
 `gold init` refuses to overwrite an existing `gold.jsonl`, because that file holds human
 work. Use `--force` only when you mean to start over.
+
+## Recording your own set
+
+`tuner gold import-recordings` builds a draft set from your own readings of a numbered
+script:
+
+```bash
+tuner gold import-recordings ../my-recordings --script ../my-recordings/script.md --speaker s1
+```
+
+Each script line is a numbered sentence with its entities in brackets, such as
+`4. Paanch lakh ka order hai. [amount: 500000]`. File `4.m4a` or `04.wav` is its
+recording (`.m4a` needs PyAV, which comes with `pip install "tuner-asr[whisper]"`). Clips go
+to `data/hinglish/gold/` (`--out`) as 16 kHz mono wav, tagged `hi-en`, with status `draft`.
+The command prints each recording's length, level, clipping, noise and edges, and lists
+every bracket value it can't find exactly once in its sentence.
+
+Run it again after recording more: clips already in the set, and their audio, are left as
+they are. To re-import one, delete its line. The recordings are only read; keep them and the
+script outside the repository.
 
 ## The correction page
 
