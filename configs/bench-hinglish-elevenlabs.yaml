@@ -1,0 +1,18 @@
+# elevenlabs-scribe-v3 on the hinglish-numbers set (docs/adapters.md). Needs ELEVENLABS_API_KEY.
+# Run: tuner bench --config configs/bench-hinglish-elevenlabs.yaml
+# This sends your audio to the provider and is billed to your account.
+name: hinglish-numbers-elevenlabs
+gold: data/hinglish/gold/gold.jsonl
+gold_profile: hinglish-numbers
+out_dir: runs
+cache: data/cache/asr_cache.sqlite
+dataset: "Hinglish and numbers test set (your own utterances)"
+reference_label: "hand-corrected references"
+resamples: 5000
+seed: 0
+worst_n: 20
+
+systems:
+  - name: elevenlabs-scribe-v3
+    adapter: elevenlabs
+    options: {model: scribe_v3, language: hin}
