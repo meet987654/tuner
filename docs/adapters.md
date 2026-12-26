@@ -12,6 +12,7 @@ key (set DEEPGRAM_API_KEY)`.
 | `google` | Google Speech-to-Text v2 `recognize`, default `chirp_3`, `hi-IN`, location `us` | `GOOGLE_ACCESS_TOKEN` (e.g. `gcloud auth print-access-token`) and `GOOGLE_CLOUD_PROJECT` | $0.016/min, V2 standard, first 500k min ([pricing](https://cloud.google.com/speech-to-text/pricing), 2026-12-13) |
 | `sarvam` | Sarvam `/speech-to-text`, default `saaras:v4`, mode `transcribe`, `hi-IN` | `SARVAM_API_KEY` | none: the per-unit pricing on sarvam.ai was unclear, so cost shows "n/a" |
 | `elevenlabs` | ElevenLabs `/v1/speech-to-text`, default `scribe_v3`, `language_code: hin` | `ELEVENLABS_API_KEY` | $0.20/hour ([pricing](https://elevenlabs.io/pricing/api), 2026-12-26) |
+| `cartesia` | Cartesia batch `/stt`, default `ink-whisper`, `language: hi` | `CARTESIA_API_KEY` | none: billed in plan credits (1 per 2 s of audio, [pricing](https://docs.cartesia.ai/pricing), 2026-12-26), so cost shows "n/a" |
 | `faster_whisper` | Whisper via faster-whisper on CPU | `pip install -e ".[whisper]"` | self-hosted |
 | `indicconformer` | AI4Bharat `indic-conformer-600m-multilingual` | `pip install -e ".[indic]"`, accepted model gate on Hugging Face, `HF_TOKEN` | self-hosted |
 
@@ -27,6 +28,9 @@ Notes:
 - Google Chirp 3 `recognize` takes audio under one minute.
 - ElevenLabs: `language_code: hin`. Audio-event tags are off; no keyterms,
   `secondary_language_codes` or `numbers_format` are sent.
+- Cartesia: the batch endpoint takes `ink-whisper` only. The newer `ink-2` and `ink-preview`
+  stream over WebSocket and are not covered. `language` defaults to `en` on their side, so
+  `hi` is always sent.
 - IndicConformer loads with `trust_remote_code=True`, which runs code from its model
   repository. Review it before use.
 - Prices change. Every run records the price, its source and the date it was checked in

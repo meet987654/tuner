@@ -14,6 +14,7 @@ from tuner.adapters.base import (
 ADAPTERS: dict[str, str] = {
     "deepgram": "tuner.adapters.deepgram:DeepgramAdapter",
     "elevenlabs": "tuner.adapters.elevenlabs:ElevenLabsAdapter",
+    "cartesia": "tuner.adapters.cartesia:CartesiaAdapter",
     "google": "tuner.adapters.google:GoogleAdapter",
     "sarvam": "tuner.adapters.sarvam:SarvamAdapter",
     "faster_whisper": "tuner.adapters.faster_whisper:FasterWhisperAdapter",
