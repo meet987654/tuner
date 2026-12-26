@@ -232,7 +232,7 @@ Can these models get the amount, phone number, PIN or ID right when someone mixe
 | IndicConformer RNNT | 36/42 | 42/42 | 38/42 | 42/42 |
 | IndicConformer CTC | 29/42 | 42/42 | 38/42 | 41/42 |
 | Whisper medium | 32/42 | 38/42 | 32/42 | 39/42 |
-| Cartesia ink-whisper | 30/42 | 37/42 | 30/42 | 37/42 |
+| Cartesia ink-whisper | 30/42 | 36/42 | 30/42 | 37/42 |
 | Whisper turbo | 26/42 | 33/42 | 30/42 | 34/42 |
 
 **Exact** is the automatic score, with rules frozen before the first run. **Judged** also counts answers where the spelling is off but a reader would still get the right value.
@@ -241,7 +241,7 @@ Can these models get the amount, phone number, PIN or ID right when someone mixe
 - IndicConformer gets the values right but often misspells number words, so it needs a cleanup step. On the judged score, there's no clear gap between it and Sarvam.
 - Whisper turbo changes real values, even after spelling is ignored.
 
-**Limits.** One speaker (me), 60 scripted lines and 42 scored values, so small gaps mean little. I judged the first set of answers myself with AI assistance, and changed five from Yes to No after seeing the scores. I corrected one answer-key value after all five systems tested then disagreed with it, and dropped one phone number because I couldn't confirm what I had said. ElevenLabs Scribe v3 and Cartesia ink-whisper were run a day later with the same rules and answer key. I judged their 15 new answers without AI suggestions, and I knew all 15 were Cartesia's. The recordings are private, so this test can't be fully reproduced. Full tables with 95% intervals are in runs/hinglish-summary/SUMMARY.md.
+**Limits.** One speaker (me), 60 scripted lines and 42 scored values, so small gaps mean little. I judged the first set of answers myself with AI assistance, and changed five from Yes to No after seeing the scores. I corrected one answer-key value after all five systems tested then disagreed with it, and dropped one phone number because I couldn't confirm what I had said. ElevenLabs Scribe v3 and Cartesia ink-whisper were run a day later with the same rules and answer key. I judged their 15 new answers without AI suggestions, and I knew all 15 were Cartesia's. I changed one of them from Yes to No after a digit check. Some Yes answers had heavily misspelled number words. The recordings are private, so this test can't be fully reproduced. Full tables with 95% intervals are in runs/hinglish-summary/SUMMARY.md.
 
 ## Status: P3 and P5 done
 
