@@ -221,28 +221,30 @@ Data: [Kathbath](https://huggingface.co/datasets/ai4bharat/Kathbath) by AI4Bhara
 ([paper](https://arxiv.org/abs/2208.11761)), credited per CC-BY-4.0 (the Hugging Face card);
 the dataset paper lists CC0. See [docs/demo-data.md](docs/demo-data.md).
 
-## Hinglish numbers: a small test
+## Hinglish numbers: a small test (includes elevenlabs.io results)
 
 Can these models get the amount, phone number, PIN or ID right when someone mixes Hindi and English? I recorded 60 made-up customer lines and scored 42 values, on clean audio and on simulated phone audio (G.711).
 
 | System | Clean, exact | Clean, judged | Phone, exact | Phone, judged |
 |---|---|---|---|---|
+| ElevenLabs scribe_v3 | 42/42 | 42/42 | 42/42 | 42/42 |
 | Sarvam saaras:v4 | 41/42 | 41/42 | 41/42 | 41/42 |
 | IndicConformer RNNT | 36/42 | 42/42 | 38/42 | 42/42 |
 | IndicConformer CTC | 29/42 | 42/42 | 38/42 | 41/42 |
 | Whisper medium | 32/42 | 38/42 | 32/42 | 39/42 |
+| Cartesia ink-whisper | 30/42 | 37/42 | 30/42 | 37/42 |
 | Whisper turbo | 26/42 | 33/42 | 30/42 | 34/42 |
 
 **Exact** is the automatic score, with rules frozen before the first run. **Judged** also counts answers where the spelling is off but a reader would still get the right value.
 
-- Sarvam scored highest if your code reads the text directly, though its lead over IndicConformer RNNT isn't clear.
+- ElevenLabs Scribe v3 got all 42 right and Sarvam got 41. That's one item, so there's no clear gap between them.
 - IndicConformer gets the values right but often misspells number words, so it needs a cleanup step. On the judged score, there's no clear gap between it and Sarvam.
 - Whisper turbo changes real values, even after spelling is ignored.
 
-**Limits.** One speaker (me), 60 scripted lines and 42 scored values, so small gaps mean little. I judged the answers myself with AI assistance, and changed five from Yes to No after seeing the scores. I corrected one answer-key value after all five systems disagreed with it, and dropped one phone number because I couldn't confirm what I had said. The recordings are private, so this test can't be fully reproduced. Full tables with 95% intervals are in runs/hinglish-summary/SUMMARY.md.
+**Limits.** One speaker (me), 60 scripted lines and 42 scored values, so small gaps mean little. I judged the first set of answers myself with AI assistance, and changed five from Yes to No after seeing the scores. I corrected one answer-key value after all five systems tested then disagreed with it, and dropped one phone number because I couldn't confirm what I had said. ElevenLabs Scribe v3 and Cartesia ink-whisper were run a day later with the same rules and answer key. I judged their 15 new answers without AI suggestions, and I knew all 15 were Cartesia's. The recordings are private, so this test can't be fully reproduced. Full tables with 95% intervals are in runs/hinglish-summary/SUMMARY.md.
 
 ## Status: P3 and P5 done
 
-Ingest, the gold-set format, the Indian normalizer and scorer, five adapters, `bench`,
+Ingest, the gold-set format, the Indian normalizer and scorer, seven adapters, `bench`,
 `report`, the `gold serve` correction page and the shadow proxy work. Fine-tuning
 (P4) has not started. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
