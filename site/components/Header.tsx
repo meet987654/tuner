@@ -21,16 +21,16 @@ export function Header() {
     </a>,
   ];
   return (
-    <header className="bg-board text-board-ink">
+    <header className="border-b border-hair bg-surface">
       <a href="#main" className="sr-only-focus block p-3">
         Skip to content
       </a>
       <div className="wrap flex min-h-16 items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 font-display text-3xl font-bold text-board-accent no-underline">
+        <Link href="/" className="flex items-center gap-2.5 text-xl font-semibold tracking-tight no-underline">
           <Mark />
-          <span className="pt-1">Tuner</span>
+          <span>Tuner</span>
         </Link>
-        <nav aria-label="Main" className="hidden gap-8 font-display text-xl font-semibold sm:flex">
+        <nav aria-label="Main" className="hidden gap-8 text-base font-medium sm:flex">
           {links}
         </nav>
         <MobileMenu>{links}</MobileMenu>

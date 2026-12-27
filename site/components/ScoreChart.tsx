@@ -20,7 +20,7 @@ const ranked = (condition: Condition) =>
   });
 
 /** Built from the numbers, so it can't drift from them. */
-function summary(condition: Condition): string {
+export function summary(condition: Condition): string {
   const [first, second] = ranked(condition);
   const pair = results.hinglish.pairs[condition].find((p) => p.a === first.id && p.b === second.id);
   const a = first.results[condition].main.strict.hits;
@@ -80,7 +80,7 @@ function CountTable({ condition, label }: { condition: Condition; label: string 
           {label}: exact / readable (exact plus misspelled), out of each type&apos;s count
         </caption>
         <thead>
-          <tr className="border-b-2 border-rule">
+          <tr className="border-b border-hair">
             <th scope="col" className="py-2 pr-4">System</th>
             {types.map(({ key, count }) => (
               <th scope="col" className="py-2 pr-4" key={key}>{groupLabel(key, count)}</th>
@@ -112,7 +112,7 @@ export function ScoreChart() {
   return (
     <div className="chart">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
-        <h2 id="chart-title" className="text-[clamp(1.75rem,3.5vw,2.5rem)]">
+        <h2 id="chart-title" className="h-section">
           {systems.length} systems, {total} numbers each
         </h2>
         <fieldset>
@@ -142,7 +142,7 @@ export function ScoreChart() {
 
       {CONDITIONS.map(({ key: condition, label }) => (
         <div key={condition} data-condition={condition}>
-          <div className="chart-head mt-3 border-b-[3px] border-rule pb-1 font-semibold" aria-hidden="true">
+          <div className="chart-head mt-5 border-b border-hair pb-2 text-sm text-muted" aria-hidden="true">
             <span>System</span>
             <div className="row-squares">
               {types.map(({ key, count }) => (
@@ -160,7 +160,7 @@ export function ScoreChart() {
             {ranked(condition).map((system) => {
               const { strict, judged } = system.results[condition].main;
               return (
-                <li key={system.id} data-system={system.id} className="row border-b border-hair py-2">
+                <li key={system.id} data-system={system.id} className="row border-b border-hair py-3">
                   <span className="self-center font-semibold leading-tight">
                     {system.label}
                     <span className="block text-sm font-normal text-muted">
@@ -169,9 +169,9 @@ export function ScoreChart() {
                   </span>
                   <Squares system={system} condition={condition} />
                   <p className="row-score flex flex-col items-end leading-none @min-[52rem]:flex-row-reverse @min-[52rem]:items-baseline @min-[52rem]:justify-start @min-[52rem]:gap-3">
-                    <span className="font-display text-4xl font-bold tabular-nums @min-[52rem]:text-3xl">
+                    <span className="text-3xl font-semibold tabular-nums @min-[52rem]:text-2xl">
                       {strict.hits}
-                      <span className="text-xl font-semibold text-muted">/{strict.total}</span>
+                      <span className="text-base font-medium text-muted">/{strict.total}</span>
                     </span>
                     <span className="block text-sm text-muted">
                       <span className="sr-only">exact, </span>

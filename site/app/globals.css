@@ -1,58 +1,44 @@
 @import "tailwindcss";
 
-/* Tuner: an STD/PCO booth sign. Yellow board, black lettering, red only for wrong answers. */
+/* Tuner: near-white, ink, and two meaning colours. Green is a number heard right, red is wrong. */
 :root {
   color-scheme: light dark;
-  --paper: #ffffff;
-  --shade: #f5f3ec;
-  --ink: #161513;
-  --muted: #55524a;
-  --rule: #161513;
-  --hair: #d9d5c8;
-  --sign: #ffd21f;
-  --sign-ink: #161513;
-  --board: #161513;
-  --board-ink: #fdfaf0;
-  --board-accent: #ffd21f;
-  --solid: #161513;
-  --wrong: #c8102e;
+  --paper: #fafaf9;
+  --surface: #ffffff;
+  --shade: #f1f1ef;
+  --ink: #0d0e10;
+  --muted: #5c5e66;
+  --hair: #e4e4e1;
+  --solid: #0b7a55;
+  --wrong: #d01b38;
   --wrong-fill: #ffffff;
+  --pill: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
-  /* The same sign at night: a dark board with lit yellow lettering. */
   :root {
-    --paper: #10110f;
-    --shade: #181915;
-    --ink: #ede9da;
-    --muted: #aca89a;
-    --rule: #6d6a5c;
-    --hair: #33342d;
-    --sign: #272103;
-    --sign-ink: #ffd21f;
-    --board: #1f201b;
-    --board-ink: #ede9da;
-    --board-accent: #ffd21f;
-    --solid: #ffd21f;
-    --wrong: #ff5c70;
-    --wrong-fill: #10110f;
+    --paper: #0a0b0d;
+    --surface: #121316;
+    --shade: #1b1d21;
+    --ink: #f2f2f0;
+    --muted: #a3a5ad;
+    --hair: #2a2c32;
+    --solid: #3ecf94;
+    --wrong: #ff6b7d;
+    --wrong-fill: #121316;
+    --pill: #3a3d45;
   }
 }
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-surface: var(--surface);
   --color-shade: var(--shade);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-rule: var(--rule);
   --color-hair: var(--hair);
-  --color-sign: var(--sign);
-  --color-sign-ink: var(--sign-ink);
-  --color-board: var(--board);
-  --color-board-ink: var(--board-ink);
-  --color-board-accent: var(--board-accent);
+  --color-solid: var(--solid);
   --color-wrong: var(--wrong);
-  --font-display: var(--font-khand), sans-serif;
-  --font-body: var(--font-hind), sans-serif;
+  --font-sans: var(--font-instrument), sans-serif;
 }
 
 @layer base {
@@ -60,53 +46,55 @@
   body {
     background: var(--paper);
     color: var(--ink);
-    font-family: var(--font-body);
+    font-family: var(--font-sans);
     font-size: 1.0625rem;
     line-height: 1.55;
   }
-  h1, h2, h3 {
-    font-family: var(--font-display);
-    font-weight: 700;
-    line-height: 1.02;
-    text-wrap: balance;
-  }
+  h1, h2, h3 { font-weight: 600; line-height: 1.08; letter-spacing: -0.028em; text-wrap: balance; }
   p { text-wrap: pretty; }
   code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
   p a { text-decoration: underline; }
-  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
   a { text-underline-offset: 0.18em; }
 }
 
 @layer components {
   .wrap { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
-  .h-section { font-size: clamp(2rem, 4.5vw, 3.25rem); }
+  .h-section { font-size: clamp(1.875rem, 3.6vw, 2.75rem); }
+  .panel { background: var(--surface); border: 1px solid var(--hair); border-radius: 1.5rem; }
   .btn {
     display: inline-flex; align-items: center; justify-content: center;
-    min-height: 3rem; padding: 0.35rem 1.4rem 0.2rem;
-    border: 3px solid var(--sign-ink);
-    font-family: var(--font-display); font-weight: 600; font-size: 1.3rem;
-    text-decoration: none; cursor: pointer;
+    min-height: 3rem; padding: 0.5rem 1.5rem;
+    border: 1px solid var(--hair); border-radius: 999px; background: var(--surface);
+    font-weight: 500; text-decoration: none; cursor: pointer;
   }
-  .btn-solid { background: var(--sign-ink); color: var(--sign); }
-  .btn:hover { text-decoration: underline; }
+  .btn:hover { border-color: var(--ink); }
+  .btn-solid { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .btn-solid:hover { opacity: 0.86; }
   .sr-only-focus:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* ---------- Segmented controls ---------- */
+  .switch { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 999px; background: var(--shade); }
+  .switch label { position: relative; cursor: pointer; padding: 0.35rem 1rem; border-radius: 999px; font-weight: 500; font-size: 0.95rem; }
+  .switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .switch label:has(input:checked) { background: var(--pill); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+  .switch label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ---------- Heard vs written ---------- */
+  .wave { display: flex; align-items: center; justify-content: space-between; gap: 2px; height: 4.5rem; }
+  .wave span { flex: 1; max-width: 4px; border-radius: 99px; background: var(--solid); }
+  .wave span.miss { background: var(--wrong); }
+  .demo:has(#ex-0:checked) [data-ex]:not([data-ex="0"]),
+  .demo:has(#ex-1:checked) [data-ex]:not([data-ex="1"]),
+  .demo:has(#ex-2:checked) [data-ex]:not([data-ex="2"]) { display: none; }
 
   /* ---------- The score chart ---------- */
   .chart { container-type: inline-size; }
   .chart:has(#cond-clean:checked) [data-condition="phone"],
   .chart:has(#cond-phone:checked) [data-condition="clean"] { display: none; }
 
-  .switch { display: inline-flex; border: 3px solid var(--ink); }
-  .switch label {
-    position: relative; cursor: pointer; padding: 0.4rem 1.1rem 0.2rem;
-    font-family: var(--font-display); font-weight: 600; font-size: 1.25rem;
-  }
-  .switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .switch label:has(input:checked) { background: var(--ink); color: var(--paper); }
-  .switch label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 5px; }
-
   .sq {
-    display: block; width: var(--sq); height: var(--sq);
+    display: block; width: var(--sq); height: var(--sq); border-radius: 3px;
     forced-color-adjust: none; print-color-adjust: exact;
   }
   .sq-exact { background: var(--solid); }

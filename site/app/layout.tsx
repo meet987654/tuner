@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Hind, Khand } from "next/font/google";
+import { Instrument_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { SITE_URL } from "@/site.config";
 import "./globals.css";
 
-const khand = Khand({ weight: ["600", "700"], subsets: ["latin", "latin-ext"], variable: "--font-khand" });
-const hind = Hind({ weight: ["400", "500", "600"], subsets: ["latin", "latin-ext"], variable: "--font-hind" });
+const instrument = Instrument_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-instrument" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${khand.variable} ${hind.variable}`}>
+    <html lang="en" className={instrument.variable}>
       <body>
         <Header />
         <main id="main">{children}</main>

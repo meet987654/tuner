@@ -19,16 +19,16 @@ export function CopyCommand({ commands }: { commands: string[] }) {
   }
 
   return (
-    <div className="border-2 border-board-accent">
+    <div className="overflow-hidden rounded-2xl bg-shade">
       <pre className="whitespace-pre-wrap break-words p-3 text-[0.82rem] leading-8 sm:p-6 sm:text-base">
         <code>{commands.join("\n")}</code>
       </pre>
       {ready && (
-        <div className="flex flex-wrap items-center gap-4 border-t-2 border-board-accent p-3">
+        <div className="flex flex-wrap items-center gap-4 border-t border-hair p-3">
           <button
             type="button"
             onClick={copy}
-            className="cursor-pointer bg-board-accent px-5 pt-1.5 pb-0.5 font-display text-xl font-semibold text-[#161513]"
+            className="btn btn-solid"
           >
             Copy commands
           </button>

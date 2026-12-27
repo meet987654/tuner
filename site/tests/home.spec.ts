@@ -13,6 +13,15 @@ test("the audio switch works with the keyboard", async ({ page }) => {
   await expect(clean).toBeHidden();
 });
 
+test("the amount switch shows one example at a time", async ({ page }) => {
+  await page.goto("/");
+  const written = page.locator("[data-ex] dd.text-wrong");
+  await expect(written.filter({ visible: true })).toHaveText(["₹7,500"]);
+  await page.getByRole("radio", { name: "₹750", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(written.filter({ visible: true })).toHaveText(["₹420"]);
+});
+
 test("the copy button copies the commands", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
