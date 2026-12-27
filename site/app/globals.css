@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+/* Tuner: an STD/PCO booth sign. Yellow board, black lettering, red only for wrong answers. */
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff;
+  --shade: #f5f3ec;
+  --ink: #161513;
+  --muted: #55524a;
+  --rule: #161513;
+  --hair: #d9d5c8;
+  --sign: #ffd21f;
+  --sign-ink: #161513;
+  --board: #161513;
+  --board-ink: #fdfaf0;
+  --board-accent: #ffd21f;
+  --solid: #161513;
+  --wrong: #c8102e;
+  --wrong-fill: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  /* The same sign at night: a dark board with lit yellow lettering. */
+  :root {
+    --paper: #10110f;
+    --shade: #181915;
+    --ink: #ede9da;
+    --muted: #aca89a;
+    --rule: #6d6a5c;
+    --hair: #33342d;
+    --sign: #272103;
+    --sign-ink: #ffd21f;
+    --board: #1f201b;
+    --board-ink: #ede9da;
+    --board-accent: #ffd21f;
+    --solid: #ffd21f;
+    --wrong: #ff5c70;
+    --wrong-fill: #10110f;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-shade: var(--shade);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-hair: var(--hair);
+  --color-sign: var(--sign);
+  --color-sign-ink: var(--sign-ink);
+  --color-board: var(--board);
+  --color-board-ink: var(--board-ink);
+  --color-board-accent: var(--board-accent);
+  --color-wrong: var(--wrong);
+  --font-display: var(--font-khand), sans-serif;
+  --font-body: var(--font-hind), sans-serif;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
+  p a { text-decoration: underline; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  a { text-underline-offset: 0.18em; }
+}
+
+@layer components {
+  .wrap { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
+  .h-section { font-size: clamp(2rem, 4.5vw, 3.25rem); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 3rem; padding: 0.35rem 1.4rem 0.2rem;
+    border: 3px solid var(--sign-ink);
+    font-family: var(--font-display); font-weight: 600; font-size: 1.3rem;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn-solid { background: var(--sign-ink); color: var(--sign); }
+  .btn:hover { text-decoration: underline; }
+  .sr-only-focus:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* ---------- The score chart ---------- */
+  .chart { container-type: inline-size; }
+  .chart:has(#cond-clean:checked) [data-condition="phone"],
+  .chart:has(#cond-phone:checked) [data-condition="clean"] { display: none; }
+
+  .switch { display: inline-flex; border: 3px solid var(--ink); }
+  .switch label {
+    position: relative; cursor: pointer; padding: 0.4rem 1.1rem 0.2rem;
+    font-family: var(--font-display); font-weight: 600; font-size: 1.25rem;
+  }
+  .switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .switch label:has(input:checked) { background: var(--ink); color: var(--paper); }
+  .switch label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 5px; }
+
+  .sq {
+    display: block; width: var(--sq); height: var(--sq);
+    forced-color-adjust: none; print-color-adjust: exact;
+  }
+  .sq-exact { background: var(--solid); }
+  .sq-readable {
+    border: 1px solid var(--solid);
+    background: repeating-linear-gradient(135deg, var(--solid) 0 2px, var(--wrong-fill) 2px 4.25px);
+  }
+  .sq-wrong { background: var(--wrong-fill); border: 2px solid var(--wrong); }
+
+  /* Narrow: two groups a line. 15 + 10 squares across, 23 gaps of 2px and one of 10px. */
+  .row { --sq: min(14px, calc((100cqw - 56px) / 25)); display: grid; grid-template-columns: 1fr auto; row-gap: 0.45rem; }
+  .row-score { grid-column: 2; grid-row: 1; }
+  .row-squares { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 10px; }
+  .group { display: flex; gap: 2px; }
+  .group-name { display: none; }
+
+  /* Wide: name, 42 squares on one line, score. */
+  @container (min-width: 52rem) {
+    .row, .chart-head {
+      --sq: min(17px, calc((100cqw - 25rem - 122px) / 42));
+      display: grid;
+      grid-template-columns: 14rem 1fr 11rem;
+      align-items: center;
+      column-gap: 0;
+    }
+    .row-squares { grid-column: auto; grid-template-columns: repeat(4, max-content); gap: 14px; }
+    .row-score { grid-column: 3; grid-row: 1; }
+    .chart-head .group-name { display: block; }
+  }
+  .chart-head { display: none; }
+  @container (min-width: 52rem) { .chart-head { display: grid; } }
+}
