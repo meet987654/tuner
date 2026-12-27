@@ -51,7 +51,12 @@ for (const condition of ["clean", "phone"] as const) {
         score: row.querySelector(".row-score")!.textContent,
       })),
     );
-    const expected = counts(condition).map(({ name, types }) => {
+    const hits = (row: ReturnType<typeof counts>[number]) => ({
+      exact: row.types.reduce((s, t) => s + t.exact, 0),
+      readable: row.types.reduce((s, t) => s + t.exact + t.readable, 0),
+    });
+    const ranked = counts(condition).sort((a, b) => hits(b).exact - hits(a).exact || hits(b).readable - hits(a).readable);
+    const expected = ranked.map(({ name, types }) => {
       const exact = types.reduce((s, t) => s + t.exact, 0);
       const readable = types.reduce((s, t) => s + t.exact + t.readable, 0);
       return {

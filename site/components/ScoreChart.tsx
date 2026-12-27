@@ -11,11 +11,17 @@ const CONDITIONS: { key: Condition; label: string }[] = [
 
 const groupLabel = (key: TypeKey, count: number) => `${count} ${TYPE_NAME[key]}`;
 
+/** Most exact first; ties by readable. */
+const ranked = (condition: Condition) =>
+  [...systems].sort((a, b) => {
+    const x = a.results[condition].main;
+    const y = b.results[condition].main;
+    return y.strict.hits - x.strict.hits || y.judged.hits - x.judged.hits;
+  });
+
 /** Built from the numbers, so it can't drift from them. */
 function summary(condition: Condition): string {
-  const [first, second] = [...systems].sort(
-    (a, b) => b.results[condition].main.strict.hits - a.results[condition].main.strict.hits,
-  );
+  const [first, second] = ranked(condition);
   const pair = results.hinglish.pairs[condition].find((p) => p.a === first.id && p.b === second.id);
   const a = first.results[condition].main.strict.hits;
   const b = second.results[condition].main.strict.hits;
@@ -128,7 +134,7 @@ export function ScoreChart() {
       ))}
       <div className="mt-2 flex flex-wrap justify-between gap-x-8 gap-y-1 text-base">
         <p className="text-muted">
-          One speaker, 60 scripted lines. Not real calls. Includes{" "}
+          One speaker, 60 scripted lines. Phone audio is simulated. Includes{" "}
           <a href="https://elevenlabs.io">elevenlabs.io</a> results.
         </p>
         <Key />
@@ -151,7 +157,7 @@ export function ScoreChart() {
             Each system&apos;s squares: {types.map((t) => groupLabel(t.key, t.count)).join(", ")}, in that order.
           </p>
           <ol aria-label={`${label} scores`} className="mt-1">
-            {systems.map((system) => {
+            {ranked(condition).map((system) => {
               const { strict, judged } = system.results[condition].main;
               return (
                 <li key={system.id} data-system={system.id} className="row border-b border-hair py-2">
@@ -180,7 +186,8 @@ export function ScoreChart() {
       ))}
 
       <p className="mt-4 max-w-3xl text-base text-muted">
-        Squares show counts, not specific lines: the first square in one row is not the same number as
+        Rows are ordered by exact count. “Exact” is the automatic score, fixed before the first run;
+        digits and number words both count. Squares show counts, not specific lines: the first square in one row is not the same number as
         the first square in another. “Readable” counts exact answers plus misspelled ones that the
         author judged a reader would still get right. That judging was not blind.
       </p>
