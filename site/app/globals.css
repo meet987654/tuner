@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/* Tuner: near-white, ink, and two meaning colours. Green is a number heard right, red is wrong. */
+:root {
+  color-scheme: light dark;
+  --paper: #fafaf9;
+  --surface: #ffffff;
+  --shade: #f1f1ef;
+  --ink: #0d0e10;
+  --muted: #5c5e66;
+  --hair: #e4e4e1;
+  --solid: #0b7a55;
+  --wrong: #d01b38;
+  --wrong-fill: #ffffff;
+  --pill: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0a0b0d;
+    --surface: #121316;
+    --shade: #1b1d21;
+    --ink: #f2f2f0;
+    --muted: #a3a5ad;
+    --hair: #2a2c32;
+    --solid: #3ecf94;
+    --wrong: #ff6b7d;
+    --wrong-fill: #121316;
+    --pill: #3a3d45;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-shade: var(--shade);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-hair: var(--hair);
+  --color-solid: var(--solid);
+  --color-wrong: var(--wrong);
+  --font-sans: var(--font-instrument), sans-serif;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  h1, h2, h3 { font-weight: 600; line-height: 1.08; letter-spacing: -0.028em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
+  p a { text-decoration: underline; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  a { text-underline-offset: 0.18em; }
+}
+
+@layer components {
+  .wrap { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
+  .h-section { font-size: clamp(1.875rem, 3.6vw, 2.75rem); }
+  .panel { background: var(--surface); border: 1px solid var(--hair); border-radius: 1.5rem; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 3rem; padding: 0.5rem 1.5rem;
+    border: 1px solid var(--hair); border-radius: 999px; background: var(--surface);
+    font-weight: 500; text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--ink); }
+  .btn-solid { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .btn-solid:hover { opacity: 0.86; }
+  .sr-only-focus:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* ---------- Segmented controls ---------- */
+  .switch { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 999px; background: var(--shade); }
+  .switch label { position: relative; cursor: pointer; padding: 0.35rem 1rem; border-radius: 999px; font-weight: 500; font-size: 0.95rem; }
+  .switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .switch label:has(input:checked) { background: var(--pill); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+  .switch label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ---------- Heard vs written ---------- */
+  .wave { display: flex; align-items: center; justify-content: space-between; gap: 2px; height: 4.5rem; }
+  .wave span { flex: 1; max-width: 4px; border-radius: 99px; background: var(--solid); }
+  .wave span.miss { background: var(--wrong); }
+  .demo:has(#ex-0:checked) [data-ex]:not([data-ex="0"]),
+  .demo:has(#ex-1:checked) [data-ex]:not([data-ex="1"]),
+  .demo:has(#ex-2:checked) [data-ex]:not([data-ex="2"]) { display: none; }
+
+  /* ---------- The score chart ---------- */
+  .chart { container-type: inline-size; }
+  .chart:has(#cond-clean:checked) [data-condition="phone"],
+  .chart:has(#cond-phone:checked) [data-condition="clean"] { display: none; }
+
+  .sq {
+    display: block; width: var(--sq); height: var(--sq); border-radius: 3px;
+    forced-color-adjust: none; print-color-adjust: exact;
+  }
+  .sq-exact { background: var(--solid); }
+  .sq-readable {
+    border: 1px solid var(--solid);
+    background: repeating-linear-gradient(135deg, var(--solid) 0 2px, var(--wrong-fill) 2px 4.25px);
+  }
+  .sq-wrong { background: var(--wrong-fill); border: 2px solid var(--wrong); }
+
+  /* Narrow: two groups a line. 15 + 10 squares across, 23 gaps of 2px and one of 10px. */
+  .row { --sq: min(14px, calc((100cqw - 56px) / 25)); display: grid; grid-template-columns: 1fr auto; row-gap: 0.45rem; }
+  .row-score { grid-column: 2; grid-row: 1; }
+  .row-squares { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 10px; }
+  .group { display: flex; gap: 2px; }
+  .group-name { display: none; }
+
+  /* Wide: name, 42 squares on one line, score. */
+  @container (min-width: 52rem) {
+    .row, .chart-head {
+      --sq: min(17px, calc((100cqw - 25rem - 122px) / 42));
+      display: grid;
+      grid-template-columns: 14rem 1fr 11rem;
+      align-items: center;
+      column-gap: 0;
+    }
+    .row-squares { grid-column: auto; grid-template-columns: repeat(4, max-content); gap: 14px; }
+    .row-score { grid-column: 3; grid-row: 1; }
+    .chart-head .group-name { display: block; }
+  }
+  .chart-head { display: none; }
+  @container (min-width: 52rem) { .chart-head { display: grid; } }
+}

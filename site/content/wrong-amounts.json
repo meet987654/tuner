@@ -1,0 +1,11 @@
+{
+  "system": "turbo",
+  "version": "whisper-large-v3-turbo",
+  "condition": "clean",
+  "checked": "2026-12-27",
+  "examples": [
+    { "said": 750, "written": 7500 },
+    { "said": 4120, "written": 420 },
+    { "said": 3500, "written": 300 }
+  ]
+}
