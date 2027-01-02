@@ -243,6 +243,19 @@ Can these models get the amount, phone number, PIN or ID right when someone mixe
 
 **Limits.** One speaker (me), 60 scripted lines and 42 scored values, so small gaps mean little. I judged the first set of answers myself with AI assistance, and changed five from Yes to No after seeing the scores. I corrected one answer-key value after all five systems tested then disagreed with it, and dropped one phone number because I couldn't confirm what I had said. ElevenLabs Scribe v3 and Cartesia ink-whisper were run a day later with the same rules and answer key. I judged their 15 new answers without AI suggestions, and I knew all 15 were Cartesia's. I changed one of them from Yes to No after a digit check. Some Yes answers had heavily misspelled number words. The recordings are private, so this test can't be fully reproduced. Full tables with 95% intervals are in runs/hinglish-summary/SUMMARY.md.
 
+### Side test: Vani Ultra Realtime (speech recognition part only)
+
+Not part of the ranking above. This tests only the speech recognition encoder of [Vani Ultra Realtime](https://github.com/subscriptions-vaniagent-com/vani-speech-speech-v1) by Kumar Gautam and Kumar Gagan (VaniAgent), licensed CC BY-NC 4.0, not the full speech-to-speech system. It is compared with the original NVIDIA Nemotron 3.5 ASR under the same settings.
+
+| Human-judged, 42 items | Clean | Phone audio |
+|---|---|---|
+| Vani Ultra Realtime (speech recognition part only) | 40/42 | 39/42 |
+| Original Nemotron 3.5 | 38/42 | 38/42 |
+
+Under strict scoring, clean and phone, it was 34 and 34 for Vani, and 35 and 33 for the original. The test shows no clear difference between them.
+
+Limits: one speaker (me), scripted lines, 42 items. I judged the misses myself, with model names hidden and no AI suggestions for the new answers, but I knew they came from these two models. Two answers, both Yes, were carried over from my first judging round, which was AI-assisted. Both models ran with a [56, 1] look-ahead, which is not in the model's supported list. Counts, versions and settings are in [runs/vani-hearing-summary/SUMMARY.md](runs/vani-hearing-summary/SUMMARY.md).
+
 ## Status: P3 and P5 done
 
 Ingest, the gold-set format, the Indian normalizer and scorer, seven adapters, `bench`,
